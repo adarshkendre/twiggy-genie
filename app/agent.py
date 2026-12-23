@@ -6,6 +6,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .client import ToolFailure
+from .conversation import answer, refine, selection
 from .planner import parse, plan_search
 
 
@@ -18,6 +19,7 @@ class State(TypedDict, total=False):
     filters: dict
     n: int
     target: dict
+    browse: bool
 
 
 APPROVE = {"yes", "yes please", "confirm", "yes confirm", "haan", "yes place it"}
@@ -37,6 +39,7 @@ def graph(tools, emit):
     call = tools.call
 
     async def preview(memory):
+        memory = {k: v for k, v in memory.items() if k in ("filters", "quantity")}
         p = await call("preview_order")
         memory.update(approval=p.pop("confirmation_id"), revision=p["revision"])
         emit("preview", p)
@@ -65,9 +68,9 @@ def graph(tools, emit):
     async def manage(s):
         text = s["text"]
         mem = s["memory"].copy()
-        options = mem.pop("options", None)
+        options = mem.get("options")
         if text in {"no", "stop", "never mind", "nahi"}:
-            return {"memory": mem, "reply": "I haven’t placed an order. Your cart is unchanged."}
+            return {"memory": {}, "reply": "I haven’t placed an order. Your cart is unchanged."}
         if re.fullmatch(r"cancel (my |the |last )?order", text) or re.search(
             r"track|where.*order|order status", text
         ):
@@ -88,13 +91,38 @@ def graph(tools, emit):
         if mem.get("revision") != cart["revision"]:
             mem = {}
             options = None
-        choice = re.fullmatch(r"(?:choose|option|select) ([1-3])", text)
-        if choice:
-            i = int(choice[1]) - 1
+        i = selection(text)
+        if options and re.fullmatch(
+            r"(?:add|order|choose|select|take|i want|i'll take) (?:it|that|that one|this one)(?: please)?",
+            text,
+        ):
+            i = mem.get("focus", 0 if len(options) == 1 else None)
+            if i is None:
+                return {"memory": mem, "reply": "Which option number should I add?"}
+        if i is not None:
             if not options or i >= len(options):
                 return {"reply": "That option has expired. What should I search for?"}
-            await call("add_to_cart", **options[i])
+            args = options[i].copy()
+            if mem.get("pending_quantity"):
+                args["quantity"] = mem["pending_quantity"]
+                mem["quantity"] = args["quantity"]
+            await call("add_to_cart", **args)
             return await preview(mem)
+        info = answer(text, mem, items)
+        if info:
+            if options:
+                emit("keep_choices", True)
+            return {"memory": mem, "reply": info}
+        if options and re.match(r"^(make (it|that)|change quantity)", text):
+            _, count = parse(text)
+            if count and count <= 50:
+                mem["pending_quantity"] = count
+            return {"memory": mem, "reply": "Which option should I change the quantity for?"}
+        if options and re.fullmatch(
+            r"(?:show (?:me )?)?(?:more|other options|something else|anything else|more options|show more dishes)",
+            text,
+        ):
+            return {"memory": mem, "text": "more", "cart": cart, "browse": True}
         if re.search(r"\b(usual|reorder)\b", text):
             if items:
                 return {"reply": "Please empty your cart before reordering."}
@@ -106,9 +134,12 @@ def graph(tools, emit):
             return await preview({})
         if re.match(
             r"^(make (it|that)|change quantity|remove|delete|swap|replace|less spicy|milder)", text
-        ):
+        ) and not (options and re.match("less spicy|milder", text)):
             if not items:
-                return {"reply": "Which dish would you like to add first?"}
+                _, count = parse(text)
+                if count and count <= 50 and text.startswith(("make", "change")):
+                    mem.update(revision=cart["revision"], pending_quantity=count)
+                return {"memory": mem, "reply": "Which dish would you like to add first?"}
             indices = {"first": 0, "second": 1, "third": 2, "last": -1}
             index = next((i for w, i in indices.items() if w in text), None)
             target = items[index] if index is not None and index < len(items) else None
@@ -142,7 +173,24 @@ def graph(tools, emit):
             if not c["items"]:
                 return {"memory": {}, "reply": "Your cart is empty."}
             return await preview(mem)
-        return {"memory": mem, "cart": cart}
+        browse = bool(
+            re.match(
+                r"^(show|find|list|recommend|suggest|what|which|do you have|is there|is .* available|can i see|are there|any |how about|tell me|can you show)",
+                text,
+            )
+        )
+        if options and not re.match(r"^(order|add|get me|buy|i want)\b", text):
+            browse = True
+        if (
+            items
+            and not options
+            and re.match(
+                r"^(?:under |below |anything cheaper|cheaper|something cheaper|can you make it cheaper)",
+                text,
+            )
+        ):
+            return {"memory": mem, "cart": cart, "browse": True, "target": items[-1]}
+        return {"memory": mem, "cart": cart, "browse": browse}
 
     async def plan(s):
         text = s["text"]
@@ -156,8 +204,22 @@ def graph(tools, emit):
             return {
                 "reply": "I can’t verify that dietary requirement from the menu. Would you like to review the ingredients?"
             }
-        f, n = await plan_search(text, tools.catalogue["search_restaurants"], emit)
-        if not f and not s.get("target"):
+        mem = s["memory"]
+        prior = mem.get("filters", {})
+        available = bool(
+            re.fullmatch(r"(?:what(?:'s|s| is) |show me )?(?:currently )?available(?: now)?", text)
+        )
+        if "cheaper" in text and (mem.get("shown") or s.get("target")):
+            ref = mem["shown"][mem.get("focus", 0)] if mem.get("shown") else s["target"]
+            f, n = {"max_price": ref["price"] - 1}, None
+        elif available or text == "more":
+            f, n = {}, None
+        else:
+            f, n = await plan_search(text, tools.catalogue["search_restaurants"], emit)
+        if prior and s.get("browse") and (f or text == "more" or available):
+            f = refine(prior, f)
+            n = n or mem.get("quantity")
+        if not f and not s.get("target") and not available and text != "more":
             return {"reply": "Which dish or cuisine are you in the mood for?"}
         if "target" in s:
             n = n or s["target"]["quantity"]
@@ -167,7 +229,11 @@ def graph(tools, emit):
                 f["max_spice"] = min(2, s["target"]["spice_level"] - 1)
         if n is not None and not 1 <= n <= 50:
             return {"reply": "How many portions would you like, from 1 to 50?"}
-        return {"filters": f, "n": n or 1}
+        return {
+            "filters": f,
+            "n": n or mem.get("pending_quantity") or 1,
+            "browse": s.get("browse", False) or available,
+        }
 
     async def search(s):
         f = s["filters"]
@@ -179,7 +245,7 @@ def graph(tools, emit):
             - c["total"]
             + (target["price"] * target["quantity"] if target else 0)
         )
-        query = dict(f, max_price=max(0, available // n))
+        query = dict(f, max_price=max(0, min(f.get("max_price", available), available // n)))
 
         async def find(params):
             result = await call("search_restaurants", **params)
@@ -207,6 +273,14 @@ def graph(tools, emit):
             return sorted(choices, key=score, reverse=True)
 
         choices = await find(query)
+        requested = f.get("dish_query") or f.get("query") or f.get("cuisine") or "that request"
+        seen = s["memory"].get("seen", []) if s["text"] == "more" else []
+        if seen:
+            choices = [d for d in choices if d["id"] not in seen]
+            if not choices:
+                return {
+                    "reply": "That’s all I found with those filters. Which constraint would you like to change?"
+                }
         alternative = not choices
         if alternative:
             alt = {k: v for k, v in query.items() if k not in {"query", "cuisine", "dish_query"}}
@@ -217,7 +291,8 @@ def graph(tools, emit):
             choices = await find(alt)
         if not choices:
             return {
-                "reply": "I couldn’t find an eligible match within those limits. Would you like to try a different dish?"
+                "memory": {"revision": c["revision"], "filters": f, "quantity": n},
+                "reply": f"I couldn’t find an eligible match for {requested} within those limits. Would you like to try a different dish?",
             }
 
         def arguments(d):
@@ -226,20 +301,28 @@ def graph(tools, emit):
                 args["replace_id"] = target["id"]
             return dict(args, dish_id=d["id"], quantity=n)
 
-        if alternative or re.match("show|find|list|recommend|suggest|what", s["text"]):
+        if alternative or s.get("browse"):
             emit("choices", {"items": choices[:3], "quantity": n})
-            intro = "No exact match was available. These are alternatives. " if alternative else ""
+            intro = (
+                f"I couldn’t find an exact match for {requested}. These are alternatives. "
+                if alternative
+                else ""
+            )
             if any(d["price"] * n > c["default_budget"] for d in choices[:3]):
                 intro += "Some options exceed your default budget. "
             return {
                 "memory": {
                     "revision": c["revision"],
                     "options": [arguments(d) for d in choices[:3]],
+                    "shown": [dict(d, quantity=n) for d in choices[:3]],
+                    "seen": seen + [d["id"] for d in choices[:3]],
+                    "filters": f,
+                    "quantity": n,
                 },
                 "reply": intro + "Which option would you like to preview?",
             }
         await call("add_to_cart", **arguments(choices[0]))
-        return await preview({})
+        return await preview({"filters": f, "quantity": n})
 
     builder = StateGraph(State)
     for fn in (route, approve, manage, plan, search):

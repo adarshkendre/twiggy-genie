@@ -164,6 +164,12 @@ async function ask(message){
  try{
   await read(await api('chat',{message,session_id:sid}),(kind,value)=>{
     if(kind==='session')sid=value.id
+    if(kind==='keep_choices'){
+      const last=root.querySelectorAll('.choices')
+      last[last.length-1]?.querySelectorAll('button').forEach(b=>b.disabled=false)
+    }
+    if(kind==='waiting')reply.textContent='Waiting for Groq · '+Math.ceil(value.seconds)+'s…'
+    if(kind==='tool')reply.textContent='Checking…'
     if(kind==='tool'){
       const details=el(trace,'details','','trace');el(details,'summary',value.name.replaceAll('_',' '));el(details,'code',JSON.stringify(value.args))
     }

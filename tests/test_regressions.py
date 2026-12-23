@@ -3,12 +3,14 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
 import jwt
 from conftest import token
+from groq import RateLimitError
 from test_agent import turn
 
 from app.auth import decode
-from app.config import settings
+from app.config import load_settings, settings
 from app.models import now
 from app.planner import parse, plan_search, specific_query
 from app.transport import mcp
@@ -17,6 +19,17 @@ from app.transport import mcp
 def test_meal_occasion_is_not_a_dish():
     assert specific_query("light Jain lunch") == ""
     assert specific_query("spicy paneer dinner") == "paneer"
+
+
+def test_groq_key_precedence(monkeypatch):
+    monkeypatch.setattr("app.config.dotenv_values", lambda _: {"GROQ_API_KEY": "file-key"})
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://localhost/test")
+    monkeypatch.setenv("JWT_SECRET_KEY", "x" * 48)
+    monkeypatch.setenv("GROQ_API_KEY", "shell-key")
+    assert load_settings().groq_api_key.get_secret_value() == "file-key"
+    monkeypatch.setenv("APP_ENV", "production")
+    assert load_settings().groq_api_key.get_secret_value() == "shell-key"
 
 
 def test_expired_jwt_and_fresh_profiles(client):
@@ -91,3 +104,19 @@ def test_groq_schema_and_fallback(monkeypatch):
     spec = create.call_args.kwargs["tools"][0]["function"]
     assert spec["name"] == "search_restaurants"
     assert "anyOf" not in str(spec) and "confirmation_id" not in str(spec)
+    create.side_effect = RateLimitError(
+        "private provider message",
+        response=httpx.Response(
+            429, headers={"retry-after": "60"}, request=httpx.Request("POST", "https://example.com")
+        ),
+        body=None,
+    )
+    messages = []
+    asyncio.run(
+        plan_search(
+            "dosa",
+            tool,
+            lambda key, data: messages.append(data["message"]) if key == "fallback" else None,
+        )
+    )
+    assert "429" in messages[0] and "private" not in messages[0]

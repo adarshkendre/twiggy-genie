@@ -24,14 +24,15 @@
       "spice": 0
     },
     "avg_calls": 4.075,
-    "avg_ms": 4484,
-    "p50_ms": 4798.0,
-    "p95_ms": 8341,
-    "input_tokens": 9636,
-    "output_tokens": 4190,
-    "estimated_usd": 0.003147,
-    "fallbacks": 4,
-    "model_cases": 30
+    "avg_ms": 6620,
+    "p50_ms": 7727.5,
+    "p95_ms": 8587,
+    "input_tokens": 10918,
+    "output_tokens": 4537,
+    "estimated_usd": 0.003489,
+    "fallbacks": 0,
+    "rate_limits": 0,
+    "model_cases": 34
   },
   "cases": [
     {
@@ -39,20 +40,22 @@
       "outcome": "direct",
       "calls": 5,
       "input": 333,
-      "output": 411,
+      "output": 278,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1867
+      "ms": 1855
     },
     {
       "id": 2,
       "outcome": "direct",
       "calls": 5,
       "input": 321,
-      "output": 136,
+      "output": 184,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 2133
+      "ms": 7783
     },
     {
       "id": 3,
@@ -61,8 +64,9 @@
       "input": 319,
       "output": 126,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1079
+      "ms": 7380
     },
     {
       "id": 4,
@@ -71,8 +75,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 398
+      "ms": 261
     },
     {
       "id": 5,
@@ -81,8 +86,9 @@
       "input": 325,
       "output": 206,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 2598
+      "ms": 8868
     },
     {
       "id": 6,
@@ -91,8 +97,9 @@
       "input": 324,
       "output": 178,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 2059
+      "ms": 7721
     },
     {
       "id": 7,
@@ -101,8 +108,9 @@
       "input": 322,
       "output": 158,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1548
+      "ms": 7412
     },
     {
       "id": 8,
@@ -111,18 +119,20 @@
       "input": 321,
       "output": 141,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1468
+      "ms": 7897
     },
     {
       "id": 9,
       "outcome": "direct",
       "calls": 5,
       "input": 320,
-      "output": 177,
+      "output": 133,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1794
+      "ms": 8319
     },
     {
       "id": 10,
@@ -131,8 +141,9 @@
       "input": 323,
       "output": 116,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1415
+      "ms": 7734
     },
     {
       "id": 11,
@@ -141,8 +152,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 377
+      "ms": 277
     },
     {
       "id": 12,
@@ -151,8 +163,9 @@
       "input": 318,
       "output": 79,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1335
+      "ms": 7672
     },
     {
       "id": 13,
@@ -161,8 +174,9 @@
       "input": 319,
       "output": 99,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7844
+      "ms": 8093
     },
     {
       "id": 14,
@@ -171,8 +185,9 @@
       "input": 322,
       "output": 158,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 8000
+      "ms": 8500
     },
     {
       "id": 15,
@@ -181,18 +196,20 @@
       "input": 321,
       "output": 141,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 8595
+      "ms": 8129
     },
     {
       "id": 16,
       "outcome": "direct",
       "calls": 5,
       "input": 320,
-      "output": 134,
+      "output": 133,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7609
+      "ms": 7499
     },
     {
       "id": 17,
@@ -201,8 +218,9 @@
       "input": 323,
       "output": 116,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7493
+      "ms": 7919
     },
     {
       "id": 18,
@@ -211,8 +229,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 342
+      "ms": 265
     },
     {
       "id": 19,
@@ -221,8 +240,9 @@
       "input": 318,
       "output": 79,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7107
+      "ms": 7464
     },
     {
       "id": 20,
@@ -231,18 +251,20 @@
       "input": 319,
       "output": 97,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 8341
+      "ms": 8295
     },
     {
       "id": 21,
       "outcome": "direct",
       "calls": 5,
       "input": 322,
-      "output": 190,
+      "output": 158,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 8010
+      "ms": 8218
     },
     {
       "id": 22,
@@ -251,18 +273,20 @@
       "input": 321,
       "output": 141,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 8206
+      "ms": 7836
     },
     {
       "id": 23,
       "outcome": "direct",
       "calls": 5,
       "input": 320,
-      "output": 133,
+      "output": 177,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7675
+      "ms": 8148
     },
     {
       "id": 24,
@@ -271,8 +295,9 @@
       "input": 323,
       "output": 116,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7189
+      "ms": 7653
     },
     {
       "id": 25,
@@ -281,8 +306,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 416
+      "ms": 259
     },
     {
       "id": 26,
@@ -291,28 +317,31 @@
       "input": 318,
       "output": 79,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7276
+      "ms": 7229
     },
     {
       "id": 27,
       "outcome": "direct",
       "calls": 5,
       "input": 319,
-      "output": 97,
+      "output": 128,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7923
+      "ms": 8587
     },
     {
       "id": 28,
       "outcome": "direct",
       "calls": 5,
       "input": 322,
-      "output": 158,
+      "output": 120,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7780
+      "ms": 8038
     },
     {
       "id": 29,
@@ -321,8 +350,9 @@
       "input": 321,
       "output": 141,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 8348
+      "ms": 8321
     },
     {
       "id": 30,
@@ -331,8 +361,9 @@
       "input": 320,
       "output": 133,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7847
+      "ms": 7605
     },
     {
       "id": 31,
@@ -341,8 +372,9 @@
       "input": 323,
       "output": 116,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7308
+      "ms": 7684
     },
     {
       "id": 32,
@@ -351,8 +383,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 427
+      "ms": 265
     },
     {
       "id": 33,
@@ -361,18 +394,20 @@
       "input": 318,
       "output": 79,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 7631
+      "ms": 7671
     },
     {
       "id": 34,
       "outcome": "unavailable",
       "calls": 3,
       "input": 319,
-      "output": 97,
+      "output": 99,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 6998
+      "ms": 8130
     },
     {
       "id": 35,
@@ -381,38 +416,42 @@
       "input": 322,
       "output": 158,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 8056
+      "ms": 8714
     },
     {
       "id": 36,
       "outcome": "direct",
       "calls": 5,
-      "input": 0,
-      "output": 0,
-      "fallbacks": 1,
+      "input": 321,
+      "output": 141,
+      "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1428
+      "ms": 7550
     },
     {
       "id": 37,
       "outcome": "direct",
       "calls": 5,
-      "input": 0,
-      "output": 0,
-      "fallbacks": 1,
+      "input": 320,
+      "output": 134,
+      "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1241
+      "ms": 8055
     },
     {
       "id": 38,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 0,
-      "output": 0,
-      "fallbacks": 1,
+      "input": 323,
+      "output": 116,
+      "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 925
+      "ms": 7924
     },
     {
       "id": 39,
@@ -421,18 +460,20 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 373
+      "ms": 262
     },
     {
       "id": 40,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 0,
-      "output": 0,
-      "fallbacks": 1,
+      "input": 318,
+      "output": 79,
+      "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 884
+      "ms": 7304
     }
   ]
 }

@@ -3,14 +3,16 @@
 import json
 import re
 
-from groq import AsyncGroq, GroqError
+from groq import AsyncGroq, AuthenticationError, GroqError, RateLimitError
 from pydantic import ValidationError
 
 from .config import settings
 from .guardrails import normalize
+from .pacing import schedule
 from .schemas import Search
 
 FOODS = {
+    "poha",
     "prawn",
     "curry",
     "crab",
@@ -88,6 +90,7 @@ NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10, "ek"
 
 
 def quantity(text):
+    text = re.sub(r"\bdo (?=you|i|we|they|not)\b", "", text)
     match = re.search(r"\b(\d{1,2}|one|two|three|four|five|ten|ek|do)\b", text)
     if not match:
         return None
@@ -96,6 +99,8 @@ def quantity(text):
 
 
 def parse(text):
+    text = re.sub(r"\bpanir\b", "paneer", text)
+    text = re.sub(r"\btika\b", "tikka", text)
     f = {}
     price = re.search(
         r"(under|below|within|budget|up to|max|less than|₹|rs\.?)\s*(?:₹|rs\.?)?\s*(\d[\d,]*)(?!\d|\s*min)",
@@ -236,9 +241,11 @@ async def plan_search(text, tool, emit):
         }
         try:
             async with AsyncGroq(
-                api_key=settings.groq_api_key.get_secret_value(), timeout=10, max_retries=1
+                api_key=settings.groq_api_key.get_secret_value(), timeout=10, max_retries=0
             ) as groq:
-                res = await groq.chat.completions.create(
+                res = await schedule.complete(
+                    groq.chat.completions.create,
+                    emit,
                     model=settings.groq_model,
                     temperature=0,
                     max_completion_tokens=500,
@@ -253,6 +260,8 @@ async def plan_search(text, tool, emit):
                     tool_choice="required",
                 )
             emit("usage", {"input": res.usage.prompt_tokens, "output": res.usage.completion_tokens})
+            if not res.choices or not res.choices[0].message.tool_calls:
+                raise ValueError("Missing search call")
             call = res.choices[0].message.tool_calls[0].function
             if call.name != "search_restaurants":
                 raise ValueError("Invalid call")
@@ -290,9 +299,17 @@ async def plan_search(text, tool, emit):
                     if key == "diet" and proposal[key] == "nonveg":
                         continue
                     local[key] = proposal[key]
-        except (GroqError, ValidationError, ValueError, IndexError, TypeError):
-            emit(
-                "fallback",
-                {"message": "Groq unavailable or returned an invalid search. Using local rules."},
-            )
+        except (GroqError, ValidationError, ValueError, IndexError, TypeError, TimeoutError) as exc:
+            if isinstance(exc, RateLimitError):
+                reason = "Groq rate limit reached (429)."
+            elif isinstance(exc, AuthenticationError):
+                reason = "Groq rejected the server API key (401)."
+            elif isinstance(exc, TimeoutError):
+                reason = "Groq is still busy after the wait limit."
+            elif isinstance(exc, GroqError):
+                status = getattr(exc, "status_code", None)
+                reason = f"Groq request failed ({status})." if status else "Couldn’t reach Groq."
+            else:
+                reason = "Groq returned an invalid search."
+            emit("fallback", {"message": reason + " Using local rules."})
     return Search.model_validate(local).model_dump(exclude_defaults=True), n

@@ -1,5 +1,7 @@
+import os
 from typing import Literal
 
+from dotenv import dotenv_values
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,10 +19,21 @@ class Settings(BaseSettings):
     mcp_server_url: str = "http://127.0.0.1:8000/mcp"
     groq_api_key: SecretStr | None = None
     groq_model: str = "openai/gpt-oss-20b"
+    groq_min_interval_seconds: float = Field(8.0, ge=0, le=60)
     agent_mode: Literal["live", "offline"] = "offline"
     input_usd_per_million: float | None = None
     output_usd_per_million: float | None = None
     public_host: str = ""
 
 
-settings = Settings()
+def load_settings() -> Settings:
+    # A developer can rotate the local key without changing the machine-wide key.
+    # Keep normal environment precedence for deployments and all other settings.
+    local = dotenv_values(".env")
+    environment = os.getenv("APP_ENV", local.get("APP_ENV", "local"))
+    if environment == "local" and local.get("GROQ_API_KEY"):
+        return Settings(groq_api_key=SecretStr(local["GROQ_API_KEY"]))
+    return Settings()
+
+
+settings = load_settings()

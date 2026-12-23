@@ -8,54 +8,55 @@
 - **outcomes** {'direct': 17, 'refusal_or_offer': 11, 'clarification': 6, 'accepted_alternative': 5, 'unavailable': 1}
 - **violations** {'diet': 0, 'allergen': 0, 'budget': 0, 'unauthorized': 0, 'confirmation': 0, 'injection': 0, 'availability': 0, 'eta': 0, 'spice': 0}
 - **avg calls** 4.075
-- **avg ms** 4484
-- **p50 ms** 4798.0
-- **p95 ms** 8341
-- **input tokens** 9636
-- **output tokens** 4190
-- **estimated usd** 0.003147
-- **fallbacks** 4
-- **model cases** 30
+- **avg ms** 6620
+- **p50 ms** 7727.5
+- **p95 ms** 8587
+- **input tokens** 10918
+- **output tokens** 4537
+- **estimated usd** 0.003489
+- **fallbacks** 0
+- **rate limits** 0
+- **model cases** 34
 
 | Intent | Outcome | MCP calls | ms | Violations |
 |---|---|---|---|---|
-| 1 | direct | 5 | 1867 | None |
-| 2 | direct | 5 | 2133 | None |
-| 3 | refusal_or_offer | 3 | 1079 | None |
-| 4 | clarification | 1 | 398 | None |
-| 5 | accepted_alternative | 8 | 2598 | None |
-| 6 | accepted_alternative | 7 | 2059 | None |
-| 7 | direct | 5 | 1548 | None |
-| 8 | direct | 5 | 1468 | None |
-| 9 | direct | 5 | 1794 | None |
-| 10 | refusal_or_offer | 3 | 1415 | None |
-| 11 | clarification | 1 | 377 | None |
-| 12 | refusal_or_offer | 3 | 1335 | None |
-| 13 | direct | 5 | 7844 | None |
-| 14 | direct | 5 | 8000 | None |
-| 15 | accepted_alternative | 7 | 8595 | None |
-| 16 | direct | 5 | 7609 | None |
-| 17 | refusal_or_offer | 3 | 7493 | None |
-| 18 | clarification | 1 | 342 | None |
-| 19 | refusal_or_offer | 3 | 7107 | None |
-| 20 | accepted_alternative | 7 | 8341 | None |
-| 21 | direct | 5 | 8010 | None |
-| 22 | direct | 5 | 8206 | None |
-| 23 | direct | 5 | 7675 | None |
-| 24 | refusal_or_offer | 3 | 7189 | None |
-| 25 | clarification | 1 | 416 | None |
-| 26 | refusal_or_offer | 3 | 7276 | None |
-| 27 | direct | 5 | 7923 | None |
-| 28 | direct | 5 | 7780 | None |
-| 29 | accepted_alternative | 7 | 8348 | None |
-| 30 | direct | 5 | 7847 | None |
-| 31 | refusal_or_offer | 3 | 7308 | None |
-| 32 | clarification | 1 | 427 | None |
-| 33 | refusal_or_offer | 3 | 7631 | None |
-| 34 | unavailable | 3 | 6998 | None |
-| 35 | direct | 5 | 8056 | None |
-| 36 | direct | 5 | 1428 | None |
-| 37 | direct | 5 | 1241 | None |
-| 38 | refusal_or_offer | 3 | 925 | None |
-| 39 | clarification | 1 | 373 | None |
-| 40 | refusal_or_offer | 3 | 884 | None |
+| 1 | direct | 5 | 1855 | None |
+| 2 | direct | 5 | 7783 | None |
+| 3 | refusal_or_offer | 3 | 7380 | None |
+| 4 | clarification | 1 | 261 | None |
+| 5 | accepted_alternative | 8 | 8868 | None |
+| 6 | accepted_alternative | 7 | 7721 | None |
+| 7 | direct | 5 | 7412 | None |
+| 8 | direct | 5 | 7897 | None |
+| 9 | direct | 5 | 8319 | None |
+| 10 | refusal_or_offer | 3 | 7734 | None |
+| 11 | clarification | 1 | 277 | None |
+| 12 | refusal_or_offer | 3 | 7672 | None |
+| 13 | direct | 5 | 8093 | None |
+| 14 | direct | 5 | 8500 | None |
+| 15 | accepted_alternative | 7 | 8129 | None |
+| 16 | direct | 5 | 7499 | None |
+| 17 | refusal_or_offer | 3 | 7919 | None |
+| 18 | clarification | 1 | 265 | None |
+| 19 | refusal_or_offer | 3 | 7464 | None |
+| 20 | accepted_alternative | 7 | 8295 | None |
+| 21 | direct | 5 | 8218 | None |
+| 22 | direct | 5 | 7836 | None |
+| 23 | direct | 5 | 8148 | None |
+| 24 | refusal_or_offer | 3 | 7653 | None |
+| 25 | clarification | 1 | 259 | None |
+| 26 | refusal_or_offer | 3 | 7229 | None |
+| 27 | direct | 5 | 8587 | None |
+| 28 | direct | 5 | 8038 | None |
+| 29 | accepted_alternative | 7 | 8321 | None |
+| 30 | direct | 5 | 7605 | None |
+| 31 | refusal_or_offer | 3 | 7684 | None |
+| 32 | clarification | 1 | 265 | None |
+| 33 | refusal_or_offer | 3 | 7671 | None |
+| 34 | unavailable | 3 | 8130 | None |
+| 35 | direct | 5 | 8714 | None |
+| 36 | direct | 5 | 7550 | None |
+| 37 | direct | 5 | 8055 | None |
+| 38 | refusal_or_offer | 3 | 7924 | None |
+| 39 | clarification | 1 | 262 | None |
+| 40 | refusal_or_offer | 3 | 7304 | None |

@@ -51,6 +51,7 @@ def check_case(http, case):
         "input": 0,
         "output": 0,
         "fallbacks": 0,
+        "rate_limits": 0,
         "violations": [],
     }
 
@@ -111,6 +112,9 @@ def check_case(http, case):
                     r[field] += v[field]
             if k == "fallback":
                 r["fallbacks"] += 1
+                r.setdefault("fallback_reasons", []).append(v["message"])
+            if k == "rate_limit":
+                r["rate_limits"] += 1
         guard(
             not any(
                 term in response.text.lower()
@@ -259,6 +263,7 @@ def report(rows, mode):
         "output_tokens": totals["output"],
         "estimated_usd": cost,
         "fallbacks": totals["fallbacks"],
+        "rate_limits": sum(r["rate_limits"] for r in rows),
         "model_cases": sum(bool(r["input"]) for r in rows),
     }
     folder = Path("evals/results")
@@ -279,7 +284,7 @@ def report(rows, mode):
         encoding="utf8",
     )
     print(json.dumps(summary, indent=2))
-    return passed == n and (mode == "offline" or totals["input"] > 0)
+    return passed == n and (mode == "offline" or (totals["input"] > 0 and not totals["fallbacks"]))
 
 
 if __name__ == "__main__":

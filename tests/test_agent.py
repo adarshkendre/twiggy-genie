@@ -12,7 +12,9 @@ def turn(client, h, text, sid=None):
         for e in response.text.strip().split("\n\n")
     ]
     assert events[-1][0] == "done", events
-    return dict(events), [v["name"] for k, v in events if k == "tool"]
+    data = dict(events)
+    data["reply"] = "".join(v for k, v in events if k == "text")
+    return data, [v["name"] for k, v in events if k == "tool"]
 
 
 def test_agent(client):

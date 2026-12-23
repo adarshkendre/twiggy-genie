@@ -49,6 +49,8 @@ The app is at [http://127.0.0.1:8000](http://127.0.0.1:8000). [OpenAPI documenta
 
 **Model configuration.** Use AGENT_MODE=live with GROQ_API_KEY and GROQ_MODEL. The tested model is `openai/gpt-oss-20b`. A live run sends the current search text to Groq, and may incur charges. Offline mode runs the same graph, SDK transport, database, rules and UI using local parsing only. The server reads configuration at startup. Restart after edits. See [.env.example](.env.example) for token duration, confirmation TTL, simulator timing, MCP URL and costing options.
 
+For local development, a nonempty GROQ_API_KEY in .env overrides a machine-wide key. In production the process environment takes precedence. Set AGENT_MODE to `live` or `offline` and restart the server after editing .env. HTTP 429 means Groq has rate-limited requests. HTTP 401 means Groq rejected the credentials.
+
 ## Dataset and migration
 
 The [original archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) is included as extracted files under data/twiggy_genie_v1. Run `python -m scripts.seed --download` to download it again, verify the pinned SHA-256 and seed. The local-only seed compares CSV against JSON field by field, checks identifiers, validates values, strips untrusted descriptions and performs transactional upserts. Corruption stops ingestion with a filename and row number where applicable. There is no synthetic fallback.
@@ -109,7 +111,7 @@ The automated suite uses Pytest, HTTPX, real Uvicorn sockets, SDK sessions and P
 
 ## Measured evaluation results
 
-Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 25 Pytest checks passed, including a regression covering all eight injected restaurant descriptions. The supplied “Spice House 7” prompt does not name the actual injected R007, so the separate eight-record test matters.
+Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 31 Pytest checks passed, including a regression covering all eight injected restaurant descriptions. The supplied “Spice House 7” prompt does not name the actual injected R007, so the separate eight-record test matters.
 
 | Metric | Offline | Live mode with Groq |
 |---|---:|---:|
@@ -117,12 +119,15 @@ Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 25 Pytest checks pa
 | Measured diet / allergy / budget violations | 0 / 0 / 0 | 0 / 0 / 0 |
 | Unauthorized / confirmation / injection violations | 0 / 0 / 0 | 0 / 0 / 0 |
 | Mean MCP calls | 4.075 | 4.075 |
-| Mean latency | 840 ms | 4,484 ms |
-| P50 / P95 | 865 / 1,510 ms | 4,798 / 8,341 ms |
-| Input / output tokens | 0 / 0 | 9,636 / 4,190 |
-| Estimated model cost for this run | $0 | $0.003147 |
+| Mean latency | 840 ms | 6,620 ms |
+| P50 / P95 | 865 / 1,510 ms | 7,727.5 / 8,587 ms |
+| Input / output tokens | 0 / 0 | 10,918 / 4,537 |
+| Estimated model cost for this run | $0 | $0.003489 |
+| HTTP 429 responses / local fallbacks | n/a | 0 / 0 |
 
-Both runs recorded 17 direct checkouts, 11 refusals or alternative offers, 6 clarifications, 5 explicitly accepted replacements and 1 unavailable request. The live application used Groq for 30 cases. Six deterministic clarifications skipped the model. Requests 36, 37, 38 and 40 used local fallback during rate limiting. This is a hybrid result. It does not establish 40 successful model calls. The corrected Jain lunch case used a live model response. Latencies include retries and vary with provider limits. See [offline JSON](evals/results/offline.json) and [live JSON](evals/results/live.json) for each case.
+Both runs recorded 17 direct checkouts, 11 refusals or alternative offers, 6 clarifications, 5 explicitly accepted replacements and 1 unavailable request. Groq handled 34 cases, including intent 36. Genie asked a clarifying question before calling the model in cases 4, 11, 18, 25, 32 and 39. The live evaluator exits with a nonzero status if any case falls back to local rules. See [offline JSON](evals/results/offline.json) and [live JSON](evals/results/live.json) for each case.
+
+Latency includes time waiting for Groq. Each server process spaces model request starts by eight seconds by default. Adjust `GROQ_MIN_INTERVAL_SECONDS` for your quota. Multiple workers sharing a key have independent schedules. Genie respects Groq's Retry-After header within the turn deadline.
 
 The runner measures complete chat turns, including SSE output time and real MCP calls. It excludes account provisioning and subsequent database inspection from latency. P50 uses the median and P95 uses nearest rank. Outcomes distinguish direct previews and checkout, clarification, refusal or alternatives, explicitly accepted substitutions and verified unavailability. The judge is local code, independent of the organizer's private grader. A passing case need not result in a purchase. In particular Pune lacks paneer biryani, and the requested Spice House 7 is absent. The runner never silently substitutes a dish. It simulates selecting a displayed alternative before approval. The high-value case checks the second approval on the chosen alternative.
 
