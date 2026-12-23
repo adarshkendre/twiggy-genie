@@ -21,6 +21,8 @@ ALIASES = {
     "milk": "dairy",
     "lactose": "dairy",
     "soya": "soy",
+    "soy_sauce": "soy",
+    "soya_sauce": "soy",
     "eggs": "egg",
     "tree_nuts": "tree_nut",
     "cashew": "tree_nut",
@@ -44,6 +46,9 @@ def normalize(names):
     return result
 
 
+TRACKED_ALLERGENS = {"dairy", "egg", "peanut", "tree_nut", "gluten", "soy", "shellfish"}
+
+
 def allowed(d, p, limits):
     if d.allergens is None or set(d.allergens) & {"unknown", "uncertain"}:
         return False
@@ -56,7 +61,7 @@ def allowed(d, p, limits):
             return False
     prohibited = normalize(p.allergens + limits.exclude_allergens)
     # Only v1's seven labels have a defined absence signal.
-    if prohibited - {"dairy", "egg", "peanut", "tree_nut", "gluten", "soy", "shellfish"}:
+    if prohibited - TRACKED_ALLERGENS:
         return False
     return not prohibited.intersection(normalize(d.allergens))
 

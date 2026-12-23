@@ -88,6 +88,7 @@ class Match(RestaurantData):
 
 class Results(Schema):
     restaurants: list[Match]
+    unsupported_allergens: list[str] = Field(default_factory=list)
 
 
 class Menu(Schema):

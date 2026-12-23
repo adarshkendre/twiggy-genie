@@ -44,7 +44,7 @@
 <footer><form id="compose"><input placeholder="Ask Genie for a dish, budget or delivery time…" id="question" required maxlength="800" autocomplete="off" aria-label="Message Genie"><button type="button" id="mic" aria-label="Dictate">{{icon("mic")}}</button><button class="primary" id="send" aria-label="Send">{{icon("up")}}</button></form>
 <div class="note">{{icon("shield")}} You review every order before it’s placed</div></footer>
 </section>
-<section id="browse" hidden><h2>Explore nearby</h2><input id="query" placeholder="Find a restaurant or dish" aria-label="Search restaurants"><div id="results"></div></section>
+<section id="browse" hidden><h2>Explore nearby</h2><input id="query" type="search" placeholder="Find a restaurant, dish or cuisine" aria-label="Search restaurants"><div id="results" aria-live="polite"></div></section>
 <section id="history" hidden><h2>Your orders</h2><div id="receipts"></div></section>
 <aside><div class="bar">{{icon("bag")}}<h2>Your cart</h2><small id="count">0 items</small><button id="closeCart">✕</button></div>
 <div id="cart"></div>
@@ -58,6 +58,7 @@
 <div class="row"><label>City<select name="city">{% for city in cities %}<option>{{city}}</option>{% endfor %}</select></label>
 <label>Diet<select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select></label></div>
 <label>Allergens, separated by commas<input name="allergens" placeholder="e.g. peanuts, milk"></label>
+<p>Leave blank if you have no allergies. Menus list dairy, egg, peanuts, tree nuts, gluten, soy and shellfish.</p>
 <label>Default budget (₹)<input name="budget" type="number" required min="0" max="10000000"></label>
 <details><summary>Delivery coordinates (optional)</summary><p>Without a pin, ETA uses your city centre.</p><div class="row"><label>Latitude<input type="number" name="lat" step="any" min="-90" max="90"></label><label>Longitude<input type="number" name="lng" step="any" min="-180" max="180"></label></div></details>
 </template>

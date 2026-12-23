@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -5,7 +6,7 @@ from sqlalchemy import delete, select
 
 from .config import settings
 from .database import Session
-from .guardrails import allowed, combine, quote, require
+from .guardrails import TRACKED_ALLERGENS, allowed, combine, normalize, quote, require
 from .models import (
     Cart,
     CartItem,
@@ -35,6 +36,14 @@ from .schemas import (
 )
 
 STEPS = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
+
+
+def explore_terms(query, city):
+    text = " ".join(query.casefold().split())
+    cities = "bengaluru|bangalore" if city == "Bengaluru" else re.escape(city.casefold())
+    text = re.sub(rf"\b(?:in )?(?:{cities})\b", " ", text)
+    text = re.sub(r"\b(?:near me|nearby|restaurants?)\b", " ", text)
+    return text.split()
 
 
 def advance(db, o):
@@ -73,6 +82,9 @@ class Commerce:
 
     def search_restaurants(self, a):
         require(a.city in (None, self.p.city), "Update your delivery city first")
+        unknown = normalize(self.p.allergens + a.exclude_allergens) - TRACKED_ALLERGENS
+        if unknown:
+            return Results(restaurants=[], unsupported_allergens=sorted(unknown))
         q = (
             select(Restaurant, Dish)
             .join(Dish)
@@ -98,10 +110,11 @@ class Commerce:
             for term in a.dish_query.split():
                 q = q.where(Dish.name.icontains(term, autoescape=True))
         if a.query:
-            for term in a.query.split():
+            for term in explore_terms(a.query, self.p.city):
                 q = q.where(
                     Dish.name.icontains(term, autoescape=True)
                     | Restaurant.name.icontains(term, autoescape=True)
+                      | Restaurant.cuisine.icontains(term, autoescape=True)
                 )
         groups = {}
         for r, d in self.db.execute(

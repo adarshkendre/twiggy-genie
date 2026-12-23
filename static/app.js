@@ -31,7 +31,18 @@ function auth(mode){
  if(mode!=='login'){
   form.append($('profileFields').content.cloneNode(true))
   for(const [k,v] of Object.entries(profile))form.elements[k].value=v??''
-  form.elements.city.onchange=()=>{form.elements.lat.value=form.elements.lng.value=''}
+  const {city,address,allergens}=form.elements
+  const cityHint=el(form,'p','','error'),allergyHint=el(form,'p')
+  function hints(){
+   const match=Array.from(city.options).find(o=>o.value.toLowerCase()===address.value.trim().toLowerCase())
+   cityHint.hidden=!match||match.value===city.value
+   cityHint.textContent=cityHint.hidden?'':'Your address says '+match.value+', but Explore and delivery use '+city.value+'. Check the City dropdown.'
+   allergyHint.hidden=!allergens.value.split(',').some(a=>/^soya?[ _-]+sauce$/i.test(a.trim()))
+   allergyHint.textContent=allergyHint.hidden?'':'Soy sauce filters out dishes marked soy. Menus don’t list sauces separately. Enter any other allergies separately.'
+  }
+  address.oninput=allergens.oninput=hints
+  city.onchange=()=>{form.elements.lat.value=form.elements.lng.value='';hints()}
+  hints()
   if(mode==='profile')el(form,'p','Saving clears your cart and any outstanding approval.')
  }
  const error=el(form,'p','','error')
@@ -100,10 +111,10 @@ function dishCard(root,d,action,label='Add to cart',qty=1){
 }
 let request=0
 async function browse(){
- const id=++request,root=$('results')
+ const id=++request,root=$('results'),query=$('query').value.trim()
  root.textContent='Finding open restaurants…'
  try{
- const data=await api('search_restaurants',$('query').value.trim()?{query:$('query').value.trim()}:{})
+ const data=await api('search_restaurants',query?{query}:{})
  if(id!==request)return
  root.replaceChildren()
  for(const r of data.restaurants){
@@ -118,12 +129,26 @@ async function browse(){
    })
   })
  }
- if(!root.children.length)root.textContent='No eligible restaurants found. Try another search.'
- }catch(e){root.textContent=e.message}
+ if(!root.children.length){
+  const box=el(root,'article','','card')
+  if(data.unsupported_allergens?.length){
+   el(box,'h3','We can’t verify a listed allergy')
+   el(box,'p','Menus don’t track “'+data.unsupported_allergens.join(', ')+'”. We’ve hidden dishes for safety. If you have no allergies, leave the field blank. Keep any real allergies listed.')
+  }else if(query){
+   el(box,'h3','No matches for “'+query+'” in '+profile.city)
+   el(box,'p','Search another dish or cuisine, or see all open restaurants that match your profile.')
+   btn(box,'Clear search',()=>{$('query').value='';return browse()})
+  }else{
+   el(box,'h3','No matching menus in '+profile.city)
+   el(box,'p','No open restaurant currently matches your diet and allergy settings.')
+  }
+  btn(box,'Review profile',()=>auth('profile'))
+ }
+ }catch(e){if(id===request)root.textContent=e.message}
 }
 $('explore').onclick=()=>{tab('explore');browse()}
 let debounce
-$('query').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(browse,250)}
+$('query').oninput=()=>{request++;clearTimeout(debounce);debounce=setTimeout(browse,250)}
 async function orders(){
  const root=$('receipts');root.textContent='Loading…'
  try{
