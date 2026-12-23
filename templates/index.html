@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy · Genie</title><link rel="icon" href="/static/genie.svg">
+<link rel="stylesheet" href="/static/style.css"><script type="module" src="/static/app.js"></script>
+</head>
+<body data-page="{{page}}">
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+{% for key,path in {
+'pin':'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+'bag':'M5 7h14l2 14H3z M8 10V6a4 4 0 0 1 8 0v4',
+'person':'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0',
+'spark':'M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M19 2v6m-3-3h6',
+'shop':'M4 12v9h16v-9M2 9l3-6h14l3 6q-2 6-7 2-3 4-6 0-5 4-7-2M10 21v-5h4v5',
+'orders':'M5 2h14v20l-4-2-3 2-3-2-4 2zM9 8h6M9 12h6',
+'arrow':'M5 19L19 5M6 5h13v13','up':'M12 20V4M5 11l7-7 7 7',
+'edit':'M4 20l1-5L17 3l4 4-12 12zM14 6l4 4',
+'shield':'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5',
+'mic':'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10a7 7 0 0 0 14 0M12 17v4',
+'audio':'M3 9h4l6-5v16l-6-5H3zM17 8q4 4 0 8m3-11q6 7 0 14',
+'plus':'M4 12h16M12 4v16','down':'M6 9l6 6 6-6'
+}.items() %}<symbol id="i-{{key}}" viewBox="0 0 24 24"><path d="{{path}}"/></symbol>{% endfor %}
+</svg>
+{% macro icon(k) %}<svg class="ico" aria-hidden="true"><use href="#i-{{k}}"/></svg>{% endmacro %}
+<header><a class="brand" href="/"><span>✦</span>twiggy</a>
+<button id="address">{{icon("pin")}}<b id="city">Delivery city</b>{{icon("down")}}</button>
+<nav>{% for id,i,text in [('genie','spark','Genie'),('explore','shop','Explore'),('orders','orders','Orders')] %}<button id="{{id}}" class="{{'active' if loop.first}}">{{icon(i)}}{{text}}</button>{% endfor %}</nav>
+<button id="account">{{icon("person")}}<span>Profile</span></button>
+<button id="mobile">{{icon("bag")}}<span id="qty">0</span></button></header>
+<main>
+<section id="chat">
+<div class="bar"><span class="online"></span> Genie is online <small>{{'Groq' if mode=='live' else 'Local mode'}}</small><button id="voice" title="Read replies aloud" aria-label="Read replies aloud" aria-pressed="false">{{icon('audio')}}</button><button id="reset">{{icon("plus")}} New chat</button></div>
+<div id="feed">
+<div id="welcome"><img class="hero" src="/static/genie.svg" alt="">
+<h1>What’s cooking<span>?</span></h1>
+<p>I’m Genie, your food assistant. Tell me what you’re craving.</p>
+<div id="ideas">
+{% for i,a,b,prompt in [('chili','Something spicy','Under ₹300','Order something spicy under ₹300'),('leaf','Light & veggie','In 30 minutes','Order a light vegetarian meal in 30 minutes'),('bowl','Local favourites','Top-rated picks','Show me food rated above 4')] %}
+<button data-prompt="{{prompt}}"><img src="/static/{{i}}.svg" alt="">{{icon('arrow')}}<strong>{{a}}</strong><span>{{b}}</span></button>
+{% endfor %}
+</div>
+</div><div id="messages" aria-live="polite"></div></div>
+<footer><form id="compose"><input placeholder="Ask Genie for a dish, budget or delivery time…" id="question" required maxlength="800" autocomplete="off" aria-label="Message Genie"><button type="button" id="mic" aria-label="Dictate">{{icon("mic")}}</button><button class="primary" id="send" aria-label="Send">{{icon("up")}}</button></form>
+<div class="note">{{icon("shield")}} You review every order before it’s placed</div></footer>
+</section>
+<section id="browse" hidden><h2>Explore nearby</h2><input id="query" placeholder="Find a restaurant or dish" aria-label="Search restaurants"><div id="results"></div></section>
+<section id="history" hidden><h2>Your orders</h2><div id="receipts"></div></section>
+<aside><div class="bar">{{icon("bag")}}<h2>Your cart</h2><small id="count">0 items</small><button id="closeCart">✕</button></div>
+<div id="cart"></div>
+<div id="prefs"><button id="edit">Your preferences {{icon("edit")}}</button><div id="tags"></div></div>
+</aside>
+</main>
+<dialog id="modal"><button id="close" aria-label="Close">✕</button><h2 id="title"></h2><div id="content"></div></dialog>
+<template id="profileFields">
+<label>Name<input name="name" required maxlength="100"></label>
+<label>Delivery address<input name="address" required maxlength="200"></label>
+<div class="row"><label>City<select name="city">{% for city in cities %}<option>{{city}}</option>{% endfor %}</select></label>
+<label>Diet<select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select></label></div>
+<label>Allergens, separated by commas<input name="allergens" placeholder="e.g. peanuts, milk"></label>
+<label>Default budget (₹)<input name="budget" type="number" required min="0" max="10000000"></label>
+<details><summary>Delivery coordinates (optional)</summary><p>Without a pin, ETA uses your city centre.</p><div class="row"><label>Latitude<input type="number" name="lat" step="any" min="-90" max="90"></label><label>Longitude<input type="number" name="lng" step="any" min="-180" max="180"></label></div></details>
+</template>
+<div id="toast" role="alert" hidden></div>
+</body></html>

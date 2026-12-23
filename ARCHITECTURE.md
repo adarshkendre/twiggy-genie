@@ -1,0 +1,109 @@
+# Twiggy Genie architecture
+
+## Runtime boundaries
+
+One ASGI process hosts three logical components. The web agent uses loopback Streamable HTTP, even when it could call a Python function more cheaply. This keeps tool discovery, authentication, input validation and failure modes the same for Genie and other clients. PostgreSQL provides durability and serialization. No external queue, vector index or cache is required.
+
+```mermaid
+flowchart LR
+  UI[Jinja2 and vanilla JS] -->|Bearer REST| API[FastAPI]
+  UI -->|POST plus SSE| AG[LangGraph]
+  AG -->|search proposal only| G[Groq]
+  AG -->|authenticated SDK ClientSession| MCP[FastMCP /mcp]
+  EXT[External MCP host] -->|Streamable HTTP| MCP
+  API --> S[Commerce service]
+  MCP --> S
+  S -->|SQLAlchemy transaction| PG[(PostgreSQL)]
+  AG -->|chat state only| PG
+  SIM[Simulator] -->|row locks| PG
+  PG -->|cart revisions and statuses| SSE[Event stream]
+  SSE --> UI
+```
+
+## Data model
+
+```mermaid
+erDiagram
+  USERS ||--|| PROFILES : owns
+  USERS ||--|| CARTS : owns
+  CARTS ||--o{ CART_ITEMS : contains
+  RESTAURANTS ||--o{ DISHES : serves
+  DISHES ||--o{ CART_ITEMS : references
+  USERS ||--o{ CONFIRMATIONS : requests
+  CONFIRMATIONS ||--o| ORDERS : authorizes
+  USERS ||--o{ ORDERS : owns
+  ORDERS ||--|{ ORDER_ITEMS : contains
+  DISHES ||--o{ ORDER_ITEMS : identifies
+  ORDERS ||--|{ ORDER_STATUS_HISTORY : records
+  USERS ||--o{ CHAT_SESSIONS : owns
+  CHAT_SESSIONS ||--o{ CHAT_MESSAGES : contains
+```
+
+The user ID is also the cart and profile primary key. A composite key prevents duplicate cart rows for one dish. Placed lines preserve quantity, name and unit price. All supplied prices are integers in rupees. Commerce sums line totals with Decimal and serializes the exact whole-rupee result. There are no invented discounts, taxes or delivery charges. A fractional-price extension must migrate amounts to paise before importing fractional values.
+
+Foreign keys link records. Email and the order confirmation reference are unique. Owner, restaurant, cuisine, session and status lookups have indexes. Timestamps are timezone-aware UTC. PostgreSQL arrays hold the small allergen sets. JSONB stores cart restrictions, the confirmation snapshot and the agent's bounded working memory. Orders, purchased items and transitions remain relational. Alembic owns DDL. Reloading the catalogue never rewrites order items.
+
+## Commerce flow
+
+REST path handlers receive Pydantic request bodies. The MCP registry publishes the same models as top-level parameters using Python signatures and declares structured response models. The server mounts the SDK's ASGI app at root after all other routes, with its transport path set to `/mcp`. The FastAPI lifespan runs the SDK session manager once. Each call invokes a fixed registered operation with an authenticated subject and a new database transaction. Model output cannot select an arbitrary Python method.
+
+A menu is limited to the profile city and open restaurants. Search returns up to six eligible dishes per restaurant. Use get_menu for the rest. Restaurant rating filters use restaurant ratings. Meal cards display dish ratings. `is_open` is authoritative. Hours are display metadata because the dataset is a fixed snapshot. Ratings, spice and price are kept as supplied, including spice level zero.
+
+Distance uses the haversine formula with Earth radius 6,371 km. Profile coordinates, when present, identify the delivery point. Otherwise the city centre in app/schemas.py is used. ETA in minutes is kitchen prep plus rounded-up travel at 20 km/h. A combined cart takes the slowest ETA, assuming parallel fulfilment. No map routing, address geocoding or real dispatch occurs.
+
+## Identity and guardrails
+
+- Argon2 hashes passwords, and JWT verification requires the configured HS256 key, issuer, audience, subject, issue time and expiration. FastMCP's TokenVerifier checks the same JWT audience as REST. Client-supplied user IDs never determine scope. Cart lines inherit ownership through their cart. Order histories and message lookups first resolve an owned parent.
+- The evaluation endpoint provisions fresh users and guest carts. In-process per-IP request windows limit token creation and login attempts. These limits reset on restart. A public installation should add ingress quotas, account cleanup, request size limits and a spending cap for Groq.
+- The browser keeps its bearer token in sessionStorage. HTTPS is mandatory outside loopback. A production client should add revocation and stronger protection against script injection. Generated tool traces omit confirmation IDs. Credentials never form part of the Groq prompt. The user's search utterance can contain personal information, so use offline mode for sensitive conversations.
+- The seeder compares CSV and JSON, validates all rows, strips restaurant descriptions and writes both tables in one transaction. No restaurant field or MCP output is sent back to the planner. UI strings use DOM text nodes. The eight adversarial records are explicitly exercised through the chat endpoint.
+- Jain requires a marked vegetarian dish. Vegetarian excludes eggs. Eggetarian permits vegetables and eggs. Nonveg allows all menu classifications, subject to allergy rules. Unknown user allergen categories, unknown allergen markers and missing lists fail closed. Empty lists mean the dataset declares no allergens. The simulator cannot verify ingredients or cross-contact.
+- A cart keeps the strictest submitted diet, union of supplied allergens and lowest explicit spending cap until emptied. The default budget guides retrieval. A clearly labeled alternative can exceed the default only after a user chooses it. A submitted explicit cap cannot be relaxed by a model proposal. External hosts must forward request-only restrictions. A server cannot enforce information it has never received.
+
+## Confirmation protocol
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant A as Genie
+  participant M as MCP
+  participant DB as PostgreSQL
+  A->>M: preview_order
+  M->>DB: Lock cart and advance revision
+  M->>DB: Save priced snapshot, owner, UUID and expiry
+  M-->>A: Full preview and confirmation ID
+  A-->>U: Address, dishes, total and ETA
+  U->>A: Yes
+  A->>M: place_order with current ID
+  M->>DB: Lock cart and owned confirmation, recheck snapshot
+  alt Above 2000 rupees
+    M->>DB: Mark challenge outstanding
+    M-->>A: ask_again
+    A-->>U: Request second approval
+    U->>A: Yes
+    A->>M: Same ID plus explicit high-value flag
+    M->>DB: Repeat validation under lock
+  end
+  M->>DB: Consume, insert order and lines, clear cart, commit
+  M-->>A: Receipt
+```
+
+Mutations serialize on the cart row. A new preview, cart edit or saved profile changes its revision. Meal and restaurant rows are read with shared locks when quoting the basket. A fresh price, eligibility, address, expiry or revision mismatch prevents placement. The confirmation row is locked and consumed transactionally. The order's unique confirmation reference also prevents duplicate creation. A first call that already sets the high-value flag still triggers the challenge. A lost response is recovered by checking order history, never by blindly replaying a write. A third-party assistant remains responsible for actually obtaining human consent.
+
+## Agent and streams
+
+LangGraph routes an exact affirmative phrase to a dedicated approval node. It requires the current session's stored preview. A non-approval turn discards that permission. Other branches handle deterministic commands, then optional Groq search extraction, constrained retrieval and preview. The only tool offered to Groq is a projection of the discovered search schema. The model cannot submit IDs for checkout, choose cancellation, change profile details or author confirmation text. Deterministic extraction takes precedence on recognized constraints. Unknown or complex language can still be misunderstood.
+
+A session stores pending options, the cart revision, and pending approval state. Previous orders can be repeated via track_order and add_to_cart. Full chat text is persisted for history, not inserted into future prompts. A row lock with NOWAIT serializes one chat session. The graph permits seven steps and at most ten tool invocations. A tool timeout is eight seconds. Groq has a ten-second timeout with one retry, and the overall turn has a forty-second deadline. A failed model call is marked as a local fallback. Failed commerce writes are never automatically retried. An interrupted multi-item reorder can leave a partial cart. Review it before continuing.
+
+POST /api/chat streams SSE events for the session, tool inputs, usage, fallback, choices, preview, reply fragments, receipts, failure and completion. The reply stream is generated from application text after tool execution. GET /api/events polls for cart revision and recent status changes every two seconds, using short-lived DB sessions and authenticated fetch. Reconnects reload current state. No durable event replay is promised.
+
+## Simulator and persistence
+
+Each order saves the step duration at creation. An application lifespan task locks active orders with SKIP LOCKED and inserts all transitions due since creation. The timestamp of a transition is its scheduled time. The status history primary key prevents repeated stages. Tracking and cancellation also catch up before deciding. The lifecycle is PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Only PLACED and ACCEPTED can be cancelled. CANCELLED and DELIVERED are terminal. Simulator time is intentionally accelerated independently of ETA. Disabling the background task still allows on-demand advancement.
+
+## Verification and scaling
+
+The evaluation runner starts a local ASGI server, creates isolated profiles and invokes the same chat SSE interface as a user. It independently reads source rows and database cart, order and confirmation state. It simulates affirmative replies only after preview. Substitutions require an extra selection, and unavailability is independently checked against the supplied city catalogue. The checks test the declared outcomes and selected request constraints, not general language understanding. Offline and live metrics are kept separate. See README for scoring and limitations.
+
+A single deployment keeps startup and tracing simple. The synchronous SQLAlchemy sessions, a lock held for a chat turn, one HTTP loopback client per turn and SSE polling constrain throughput. Reserve connections for tool calls before increasing concurrency. For larger workloads move to short optimistic chat leases, bounded connection pools, event fan-out and a separate migration job. Add key rotation, retention policies, shared rate limits, observability with redaction and an authenticated approval ceremony before any payment integration.

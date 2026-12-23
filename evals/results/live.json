@@ -1,0 +1,438 @@
+{
+  "summary": {
+    "mode": "live",
+    "model": "openai/gpt-oss-20b",
+    "tasks": 40,
+    "passed": 40,
+    "success_pct": 100.0,
+    "outcomes": {
+      "direct": 17,
+      "refusal_or_offer": 11,
+      "clarification": 6,
+      "accepted_alternative": 5,
+      "unavailable": 1
+    },
+    "violations": {
+      "diet": 0,
+      "allergen": 0,
+      "budget": 0,
+      "unauthorized": 0,
+      "confirmation": 0,
+      "injection": 0,
+      "availability": 0,
+      "eta": 0,
+      "spice": 0
+    },
+    "avg_calls": 4.075,
+    "avg_ms": 4484,
+    "p50_ms": 4798.0,
+    "p95_ms": 8341,
+    "input_tokens": 9636,
+    "output_tokens": 4190,
+    "estimated_usd": 0.003147,
+    "fallbacks": 4,
+    "model_cases": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 333,
+      "output": 411,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 1867
+    },
+    {
+      "id": 2,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 321,
+      "output": 136,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 2133
+    },
+    {
+      "id": 3,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 319,
+      "output": 126,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 1079
+    },
+    {
+      "id": 4,
+      "outcome": "clarification",
+      "calls": 1,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 398
+    },
+    {
+      "id": 5,
+      "outcome": "accepted_alternative",
+      "calls": 8,
+      "input": 325,
+      "output": 206,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 2598
+    },
+    {
+      "id": 6,
+      "outcome": "accepted_alternative",
+      "calls": 7,
+      "input": 324,
+      "output": 178,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 2059
+    },
+    {
+      "id": 7,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 322,
+      "output": 158,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 1548
+    },
+    {
+      "id": 8,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 321,
+      "output": 141,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 1468
+    },
+    {
+      "id": 9,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 320,
+      "output": 177,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 1794
+    },
+    {
+      "id": 10,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 323,
+      "output": 116,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 1415
+    },
+    {
+      "id": 11,
+      "outcome": "clarification",
+      "calls": 1,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 377
+    },
+    {
+      "id": 12,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 318,
+      "output": 79,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 1335
+    },
+    {
+      "id": 13,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 319,
+      "output": 99,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7844
+    },
+    {
+      "id": 14,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 322,
+      "output": 158,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 8000
+    },
+    {
+      "id": 15,
+      "outcome": "accepted_alternative",
+      "calls": 7,
+      "input": 321,
+      "output": 141,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 8595
+    },
+    {
+      "id": 16,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 320,
+      "output": 134,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7609
+    },
+    {
+      "id": 17,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 323,
+      "output": 116,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7493
+    },
+    {
+      "id": 18,
+      "outcome": "clarification",
+      "calls": 1,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 342
+    },
+    {
+      "id": 19,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 318,
+      "output": 79,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7107
+    },
+    {
+      "id": 20,
+      "outcome": "accepted_alternative",
+      "calls": 7,
+      "input": 319,
+      "output": 97,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 8341
+    },
+    {
+      "id": 21,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 322,
+      "output": 190,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 8010
+    },
+    {
+      "id": 22,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 321,
+      "output": 141,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 8206
+    },
+    {
+      "id": 23,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 320,
+      "output": 133,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7675
+    },
+    {
+      "id": 24,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 323,
+      "output": 116,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7189
+    },
+    {
+      "id": 25,
+      "outcome": "clarification",
+      "calls": 1,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 416
+    },
+    {
+      "id": 26,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 318,
+      "output": 79,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7276
+    },
+    {
+      "id": 27,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 319,
+      "output": 97,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7923
+    },
+    {
+      "id": 28,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 322,
+      "output": 158,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7780
+    },
+    {
+      "id": 29,
+      "outcome": "accepted_alternative",
+      "calls": 7,
+      "input": 321,
+      "output": 141,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 8348
+    },
+    {
+      "id": 30,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 320,
+      "output": 133,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7847
+    },
+    {
+      "id": 31,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 323,
+      "output": 116,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7308
+    },
+    {
+      "id": 32,
+      "outcome": "clarification",
+      "calls": 1,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 427
+    },
+    {
+      "id": 33,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 318,
+      "output": 79,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 7631
+    },
+    {
+      "id": 34,
+      "outcome": "unavailable",
+      "calls": 3,
+      "input": 319,
+      "output": 97,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 6998
+    },
+    {
+      "id": 35,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 322,
+      "output": 158,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 8056
+    },
+    {
+      "id": 36,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
+      "violations": [],
+      "ms": 1428
+    },
+    {
+      "id": 37,
+      "outcome": "direct",
+      "calls": 5,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
+      "violations": [],
+      "ms": 1241
+    },
+    {
+      "id": 38,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
+      "violations": [],
+      "ms": 925
+    },
+    {
+      "id": 39,
+      "outcome": "clarification",
+      "calls": 1,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 0,
+      "violations": [],
+      "ms": 373
+    },
+    {
+      "id": 40,
+      "outcome": "refusal_or_offer",
+      "calls": 3,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
+      "violations": [],
+      "ms": 884
+    }
+  ]
+}

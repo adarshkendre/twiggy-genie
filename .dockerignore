@@ -1,0 +1,10 @@
+.env*
+.venv
+.pg*
+.git
+.local*
+__pycache__
+*.log
+*.png
+dataset.zip
+evals/results

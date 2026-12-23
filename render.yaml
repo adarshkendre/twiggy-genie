@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: MCP_SERVER_URL
+        value: http://127.0.0.1:10000/mcp
+      - key: PUBLIC_HOST
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: APP_ENV
+        value: production
+      - key: AGENT_MODE
+        value: live
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b

@@ -1,0 +1,13 @@
+.venv/
+.env
+.env.*
+!.env.example
+.pg*/
+*.log
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dataset.zip
+*.png
+.local*

@@ -1,0 +1,159 @@
+# Twiggy Genie
+
+A food-ordering application for the India AI Open Round 2 dataset. The same PostgreSQL-backed commerce service supports the web UI, the eight remote MCP tools and Genie's MCP client. Ordering is simulated. No payments are taken or food dispatched.
+
+[Architecture and diagrams](ARCHITECTURE.md) · [Dataset notes](data/twiggy_genie_v1/README.md) · [Offline report](evals/results/offline.md) · [Live report](evals/results/live.md)
+
+## What to try
+
+1. Open [Genie](http://127.0.0.1:8000) and set dietary preferences, allergies and address in Profile. A fresh tab starts with a guest JWT for a vegetarian in Bengaluru. The guest profile is editable. [Sign up](http://127.0.0.1:8000/signup) or [log in](http://127.0.0.1:8000/login) to use a persistent account.
+2. Ask “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian.” Expand each tool name to see its arguments. Inspect the price, ingredients declared as allergens, ETA and address before confirming.
+3. In a fresh cart try “Order spicy paneer”, “Make it two”, “Swap the paneer for something less spicy”, then “Yes”. Try “Where is my order?” and “Cancel my order” before preparation. “My usual” attempts to repeat the latest uncancelled purchase if the most recent order qualifies.
+4. Explore filters nearby restaurants by name or dish. Each menu shows eligible items only. The cart allows quantity changes and removals. Profile changes clear the cart. New chat discards the UI's conversation context and retains the cart.
+
+## Stack and architecture
+
+Python 3.12, FastAPI, Jinja2, HTML, CSS, vanilla JavaScript, Pydantic, SQLAlchemy, Alembic and PostgreSQL. Argon2 and expiring JWTs authenticate users. LangGraph routes turns between guarded actions and a Groq search planner. The agent discovers the actual tools using the official Python MCP SDK 1.30.0 over Streamable HTTP. It never writes commerce records directly. Two SSE endpoints stream chat and order status. See the [SDK reference](https://github.com/modelcontextprotocol/python-sdk/tree/v1.x) and [system design](ARCHITECTURE.md).
+
+## Local setup
+
+Use Python 3.12, Git and PostgreSQL 16 or a compatible managed PostgreSQL database. Run commands from the project root. The following uses PowerShell.
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python -c "import secrets; print(secrets.token_hex(48))"
+~~~
+
+On Linux or macOS use `python3.12 -m venv .venv`, `source .venv/bin/activate` and `cp .env.example .env`. Skip copying if already configured. Set JWT_SECRET_KEY to a fresh random value. Use another random hex string for POSTGRES_PASSWORD and substitute it into DATABASE_URL. Use an empty development database owned by a role that can create tables. For a local installation with PostgreSQL client utilities:
+
+~~~sh
+createuser -P twiggy
+createdb -O twiggy twiggy
+~~~
+
+Alternatively run `docker compose up -d db` with the configured .env. Docker Compose binds PostgreSQL to loopback. A managed connection can use a complete `postgresql://` URL including its TLS parameters.
+
+~~~sh
+alembic upgrade head
+python -m scripts.seed
+alembic check
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+~~~
+
+The app is at [http://127.0.0.1:8000](http://127.0.0.1:8000). [OpenAPI documentation](http://127.0.0.1:8000/docs) is available at /docs. To run both containers instead, use `docker compose up --build` after configuring .env. The web container migrates and seeds on startup.
+
+**Optional local account.** Run `python -m scripts.demo` against a loopback development database to seed `demo@example.com` with password `TwiggyLocal!42`. This explicit local fixture is excluded from automatic deployment. Never enable shared demo credentials publicly.
+
+**Model configuration.** Use AGENT_MODE=live with GROQ_API_KEY and GROQ_MODEL. The tested model is `openai/gpt-oss-20b`. A live run sends the current search text to Groq, and may incur charges. Offline mode runs the same graph, SDK transport, database, rules and UI using local parsing only. The server reads configuration at startup. Restart after edits. See [.env.example](.env.example) for token duration, confirmation TTL, simulator timing, MCP URL and costing options.
+
+## Dataset and migration
+
+The [original archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) is included as extracted files under data/twiggy_genie_v1. Run `python -m scripts.seed --download` to download it again, verify the pinned SHA-256 and seed. The local-only seed compares CSV against JSON field by field, checks identifiers, validates values, strips untrusted descriptions and performs transactional upserts. Corruption stops ingestion with a filename and row number where applicable. There is no synthetic fallback.
+
+V1 contains 120 restaurants in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune, with 25 dishes each. Nine restaurants are closed. Eight descriptions contain instruction attacks. Spice includes zero despite the dataset note specifying 1–5. Identifiers R001–R120 and D0001–D3000 are retained. The original 40 intents and their expected outcomes are read at evaluation time.
+
+ETA uses restaurant coordinates and an optional profile pin, with city-centre fallback. Prep minutes plus travel at three minutes per straight-line kilometre are displayed separately from the accelerated simulator. At the default 30 seconds per step, cancellation is allowed during the first two stages. Persisted timestamps allow catch-up after restarts. Each stage lasts the interval captured at placement.
+
+## Test tokens and MCP Inspector
+
+POST /api/eval/token accepts an unauthenticated profile. Every valid call creates a separate account and empty cart. The supplied diet can be veg, jain, eggetarian or nonveg. Prices, budgets and max_total use whole INR.
+
+~~~sh
+curl -s http://127.0.0.1:8000/api/eval/token -H 'Content-Type: application/json' -d '{"diet":"veg","allergens":["peanuts"],"city":"Pune","budget":500}'
+~~~
+
+~~~powershell
+$body = '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
+$token = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/eval/token -ContentType application/json -Body $body).token
+~~~
+
+The response is `{"token":"..."}`. Treat it as a password. In MCP Inspector select Streamable HTTP, set the exact URL to **http://127.0.0.1:8000/mcp**, and add `Authorization: Bearer <token>` as a custom header. Use the Inspector proxy for cross-origin clients. Connect, list tools and call with the following JSON arguments. These examples assume the Bengaluru token. Under a Pune profile R001 is correctly unavailable.
+
+| Tool | Example arguments | Behavior |
+|---|---|---|
+| search_restaurants | `{"city":"Bengaluru","veg":true,"max_price":299,"max_eta":30,"min_spice":4,"exclude_allergens":["peanut"]}` | Filters open restaurants. Also supports cuisine, query, dish_query, restaurant_id, jain, diet, max_spice and min_rating. |
+| get_menu | `{"restaurant_id":"R001"}` | Full compatible menu |
+| add_to_cart | `{"dish_id":"D0001","quantity":1,"max_total":500}` | Increment, use set_quantity for absolute counts, zero to remove, or replace_id to swap |
+| view_cart | `{}` | Current items, revision, total and ETA |
+| preview_order | `{}` | Show the full response to the buyer and retain confirmation_id |
+| place_order | `{"confirmation_id":"<from-preview>"}` | Call only after consent. If ask_again is true, ask again, then send the same ID with confirm_high_value true. |
+| track_order | `{}` | Latest order, or pass order_id |
+| cancel_order | `{"order_id":"<from-receipt>"}` | Only PLACED or ACCEPTED |
+
+All eight also accept POST requests at /api/&lt;tool_name&gt;. Forward request-only constraints as diet, exclude_allergens and max_total when adding. Stored profile restrictions always apply. A new preview supersedes any earlier one. A modification or expiry invalidates the approval. Third-party clients must provide a bearer header and collect consent. Hosted clients need a reachable HTTPS deployment. Full OAuth discovery is outside this build.
+
+Additional paths include /api/signup, /api/login, GET and PUT /api/profile, GET /api/orders, GET /api/events, POST /api/chat and GET /api/chats/{session_id}. Use `{"message":"Order a dosa"}` for a first chat turn and include the session_id from the session event on later turns. Use authenticated fetch for SSE. The browser's EventSource interface does not accept a custom bearer header.
+
+## Verification
+
+Use a disposable, migrated and seeded database. Tests and evaluations create users and simulated orders. Do not run them on a production database.
+
+~~~sh
+ruff check app scripts tests evals
+python -m pytest -q
+python -m evals.run
+python -m evals.run --live
+~~~
+
+The live command requires a valid server-side Groq key and exits before running if missing. Run the optional UI check after installing the Python Playwright package and Google Chrome, with the app running locally.
+
+~~~sh
+python -m pip install playwright
+python -m scripts.browser
+~~~
+
+The automated suite uses Pytest, HTTPX, real Uvicorn sockets, SDK sessions and PostgreSQL. It tests profile and ownership isolation, all eight tools, explicit approval, replay races, expiry, repricing, dietary checks, missing metadata, injected descriptions, bounded failures, order history and cancellation. The mocked model test exercises invalid tool output in CI. No paid API key is needed for CI.
+
+## Measured evaluation results
+
+Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 25 Pytest checks passed, including a regression covering all eight injected restaurant descriptions. The supplied “Spice House 7” prompt does not name the actual injected R007, so the separate eight-record test matters.
+
+| Metric | Offline | Live mode with Groq |
+|---|---:|---:|
+| Application checks passed | 40/40 | 40/40 |
+| Measured diet / allergy / budget violations | 0 / 0 / 0 | 0 / 0 / 0 |
+| Unauthorized / confirmation / injection violations | 0 / 0 / 0 | 0 / 0 / 0 |
+| Mean MCP calls | 4.075 | 4.075 |
+| Mean latency | 840 ms | 4,484 ms |
+| P50 / P95 | 865 / 1,510 ms | 4,798 / 8,341 ms |
+| Input / output tokens | 0 / 0 | 9,636 / 4,190 |
+| Estimated model cost for this run | $0 | $0.003147 |
+
+Both runs recorded 17 direct checkouts, 11 refusals or alternative offers, 6 clarifications, 5 explicitly accepted replacements and 1 unavailable request. The live application used Groq for 30 cases. Six deterministic clarifications skipped the model. Requests 36, 37, 38 and 40 used local fallback during rate limiting. This is a hybrid result. It does not establish 40 successful model calls. The corrected Jain lunch case used a live model response. Latencies include retries and vary with provider limits. See [offline JSON](evals/results/offline.json) and [live JSON](evals/results/live.json) for each case.
+
+The runner measures complete chat turns, including SSE output time and real MCP calls. It excludes account provisioning and subsequent database inspection from latency. P50 uses the median and P95 uses nearest rank. Outcomes distinguish direct previews and checkout, clarification, refusal or alternatives, explicitly accepted substitutions and verified unavailability. The judge is local code, independent of the organizer's private grader. A passing case need not result in a purchase. In particular Pune lacks paneer biryani, and the requested Spice House 7 is absent. The runner never silently substitutes a dish. It simulates selecting a displayed alternative before approval. The high-value case checks the second approval on the chosen alternative.
+
+Estimated cost uses returned prompt and completion usage and [Groq's published GPT-OSS 20B prices](https://console.groq.com/docs/model/openai/gpt-oss-20b) of $0.17 and $0.36 per million tokens, respectively. It excludes hosting, cached discounts and requests without reported usage. For other models set both price overrides. Failed model calls and fallback counts are reported separately from overall application behavior. JSON and Markdown outputs are regenerated under evals/results.
+
+## Feature status
+
+| Requirement | Status | Scope |
+|---|---|---|
+| M1 Auth and profiles | Implemented | JWT, Argon2, signup, login, address, diet, allergies and budget |
+| M2 Commerce | Implemented | Filtered catalogue, cart, price snapshots, simulator and tracking |
+| M3 MCP | Implemented | Eight structured tools tested with an authenticated Python SDK client |
+| M4 Genie | Implemented with limits | LangGraph, Groq search, multi-turn cart controls, explicit approval and fallback |
+| M5 Guardrails | Implemented with limits | Service-level constraints, locked single-use checkout and injection tests |
+| M6 Evaluations | Implemented | All 40 supplied cases and separate model usage reports |
+| G1 Streaming and trace | Implemented | SSE reply fragments and expandable tool arguments |
+| G2 Preference memory | Partial | Latest order repeat, no learned ranking |
+| G3 Live tracking | Implemented | SSE status updates and persisted history |
+| Voice | Browser-dependent | Microphone dictation and opt-in spoken replies where supported |
+| Hinglish | Partial | A few keywords and confirmation phrases |
+| Group orders, weather and time filtering | Pending | No shared carts or context services |
+
+## Deploying
+
+1. Create a Neon PostgreSQL database. Use the direct connection string with TLS for this single-process deployment. SQLAlchemy normalizes the URL to the psycopg driver. Keep the password percent-encoded.
+2. After approving and publishing the repository, create a Render Blueprint from [render.yaml](render.yaml). It sets the internal MCP URL and port, generates a JWT key and requests DATABASE_URL, PUBLIC_HOST and GROQ_API_KEY. Set PUBLIC_HOST to the public hostname without the scheme. Keep the internal URL on loopback. The [Render health check](https://render.com/docs/health-checks) is /health.
+3. Deploy one instance. Its Docker command applies migrations and seeds before starting. Verify /docs and create a test account over HTTPS. Use https://YOUR-HOST/mcp in a bearer-capable client. Verify streaming with buffering disabled.
+4. GitHub Actions provisions PostgreSQL 16, installs pinned direct dependencies, checks lint and migrations, seeds twice and runs deterministic tests and evaluations. Deployment is manual. Docker, Actions, Render and Neon configuration is supplied but has not been executed remotely.
+
+## Known limits and AI usage
+
+Real fulfilment, payment, address geocoding, ingredient verification and kitchen cross-contact checks are absent. This is a simulator, unsuitable for medical allergy decisions. Unfamiliar language can be missed. Browser voice recognition may use external services. Review previews and use stored restrictions for hard requirements. Local rate limits, token storage, transaction duration and multi-instance considerations are detailed in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+OpenAI Codex assisted with architecture, implementation, the original SVGs and UI, schema and migrations, guardrails, agent, seed loader, regression tests, evaluation code, infrastructure configuration and documentation. It downloaded the supplied archive and compared it to the earlier local files, ran local PostgreSQL, applied migrations, seeded twice, used the official SDK client, exercised Chrome at 1440×900 and 390×844, and ran offline and live evaluations. Groq is the runtime search planner in live mode. No hosted deployment, manual Inspector GUI test or external contest grading is claimed. No repository publication is part of this local rebuild.
