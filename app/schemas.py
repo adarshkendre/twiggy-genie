@@ -84,6 +84,7 @@ class Meal(DishData):
 
 class Match(RestaurantData):
     dishes: list[Meal]
+    description: str | None = None
 
 
 class Results(Schema):
@@ -93,6 +94,7 @@ class Results(Schema):
 
 class Menu(Schema):
     dishes: list[Meal]
+    description: str | None = None
 
 
 class Limits(Schema):
@@ -102,6 +104,9 @@ class Limits(Schema):
 
 
 class Search(Limits):
+    protein_source: bool = Field(
+        False, description="Match named protein sources in dish names. No measured nutrition data."
+    )
     dish_query: Name | None = None
     query: Name | None = None
     cuisine: Name | None = None

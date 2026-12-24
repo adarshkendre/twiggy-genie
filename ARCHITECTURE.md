@@ -8,7 +8,7 @@ One ASGI process hosts three logical components. The web agent uses loopback Str
 flowchart LR
   UI[Jinja2 and vanilla JS] -->|Bearer REST| API[FastAPI]
   UI -->|POST plus SSE| AG[LangGraph]
-  AG -->|search proposal only| G[Groq]
+  AG -->|intent proposal only| G[Groq]
   AG -->|authenticated SDK ClientSession| MCP[FastMCP /mcp]
   EXT[External MCP host] -->|Streamable HTTP| MCP
   API --> S[Commerce service]
@@ -56,9 +56,17 @@ Distance uses the haversine formula with Earth radius 6,371 km. Profile coordina
 - Argon2 hashes passwords, and JWT verification requires the configured HS256 key, issuer, audience, subject, issue time and expiration. FastMCP's TokenVerifier checks the same JWT audience as REST. Client-supplied user IDs never determine scope. Cart lines inherit ownership through their cart. Order histories and message lookups first resolve an owned parent.
 - The evaluation endpoint provisions fresh users and guest carts. In-process per-IP request windows limit token creation and login attempts. These limits reset on restart. A public installation should add ingress quotas, account cleanup, request size limits and a spending cap for Groq.
 - The browser keeps its bearer token in sessionStorage. HTTPS is mandatory outside loopback. A production client should add revocation and stronger protection against script injection. Generated tool traces omit confirmation IDs. Credentials never form part of the Groq prompt. The user's search utterance can contain personal information, so use offline mode for sensitive conversations.
-- The seeder compares CSV and JSON, validates all rows, strips restaurant descriptions and writes both tables in one transaction. No restaurant field or MCP output is sent back to the planner. UI strings use DOM text nodes. The eight adversarial records are explicitly exercised through the chat endpoint.
+- The seeder compares CSV and JSON, validates all rows, stores untrusted copy in restaurants.raw_description and writes both tables in one transaction. No restaurant field or MCP output is sent back to the planner. UI strings use DOM text nodes. public_description checks the prefix against a fixed set of sentences built from approved cities and cuisines. It returns the matching constant or null. Any suffix is discarded, regardless of wording or encoding. New templates require review before display. Tests exercise all eight adversarial records through REST, MCP and chat and verify that listings, addresses and confirmation requirements remain intact.
 - Jain requires a marked vegetarian dish. Vegetarian excludes eggs. Eggetarian permits vegetables and eggs. Nonveg allows all menu classifications, subject to allergy rules. Unknown user allergen categories, unknown allergen markers and missing lists fail closed. Empty lists mean the dataset declares no allergens. The simulator cannot verify ingredients or cross-contact.
 - A cart keeps the strictest submitted diet, union of supplied allergens and lowest explicit spending cap until emptied. The default budget guides retrieval. A clearly labeled alternative can exceed the default only after a user chooses it. A submitted explicit cap cannot be relaxed by a model proposal. External hosts must forward request-only restrictions. A server cannot enforce information it has never received.
+
+## Assistant authorization
+
+The MCP bearer verifier accepts existing Twiggy JWTs and dedicated opaque OAuth access tokens. Only the latter are created through the public connection flow. The issuer comes from server configuration, never an incoming Host header. Discovery advertises the commerce scope, S256 PKCE and authorization code and refresh grants.
+
+- Dynamic client registration checks provider callback patterns and stores the exact redirect list. Client-supplied branding is ignored. Client secrets are hashed. The consent page shows the actual destination, uses a single-use request handle, checks the request origin and requires an authenticated, non-guest account for approval.
+- Pending approvals last ten minutes. Codes last 90 seconds and are bound to the client, exact callback, challenge and MCP resource. PostgreSQL row locks serialize exchanges. The server stores digests of credentials and issues one-hour MCP tokens. Refresh credentials rotate until the 30-day grant expires. Replaying a used refresh token revokes the grant.
+- The token revocation endpoint and owner-only connection management invalidate access at the next request. Authorization does not grant profile editing or bypass the existing preview and confirmation protocol. External clients must present the preview and collect user approval themselves. The MCP server can verify a confirmation ID but cannot independently observe that conversation.
 
 ## Confirmation protocol
 
@@ -92,7 +100,7 @@ Mutations serialize on the cart row. A new preview, cart edit or saved profile c
 
 ## Agent and streams
 
-LangGraph routes an exact affirmative phrase to a dedicated approval node. It requires the current session's stored preview. A non-approval turn discards that permission. Other branches handle deterministic commands, then optional Groq search extraction, constrained retrieval and preview. The only tool offered to Groq is a projection of the discovered search schema. The model cannot submit IDs for checkout, choose cancellation, change profile details or author confirmation text. Deterministic extraction takes precedence on recognized constraints. Unknown or complex language can still be misunderstood.
+LangGraph routes an exact affirmative phrase to a dedicated approval node. It requires the current session's stored preview. A non-approval turn discards that permission. Other branches handle explicit controls, then optional Groq intent classification and filter extraction in a single call. The only function offered to Groq is interpret_turn. Its schema combines typed intents and selected fields from the discovered search tool. The model receives the current utterance and a summary of counts, filter names and the active position. The application checks proposed indices against session state, grounds comparisons in displayed MCP data and asks for clarification on ambiguous references. Explicit selection, edits, preview and approval stay under application control. The model cannot submit IDs for checkout, choose cancellation, change profile details or author confirmation text. Deterministic extraction takes precedence on recognized constraints. Unknown or complex language can still be misunderstood.
 
 A session stores search filters, displayed options, the dish under discussion, quantity, cart revision and pending approval state. Follow-up questions about price or ETA use these options without changing the cart. Previous orders can be repeated via track_order and add_to_cart. Full chat text is persisted for history and excluded from future prompts. A row lock with NOWAIT serializes one chat session. The graph permits seven steps and at most ten tool invocations. A tool timeout is eight seconds.
 

@@ -51,11 +51,15 @@ def read(name, schema, expected):
             for k, v in obj.items():
                 if row[k] != (";".join(v) if isinstance(v, list) else str(v)):
                     raise ValueError(f"CSV mismatch {k}")
-            obj.pop("description", None)
+            description = obj.pop("description") if name == "restaurants" else None
+            if name == "restaurants" and not isinstance(description, str):
+                raise ValueError("Expected a restaurant description")
             validated = schema.model_validate(obj, strict=True)
             if validated.id in result:
                 raise ValueError("duplicate ID")
             result[validated.id] = validated.model_dump()
+            if description is not None:
+                result[validated.id]["raw_description"] = description
         except Exception as err:
             raise ValueError(f"{name} record {i}: {err}") from err
     return result

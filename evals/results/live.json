@@ -24,78 +24,78 @@
       "spice": 0
     },
     "avg_calls": 4.075,
-    "avg_ms": 6620,
-    "p50_ms": 7727.5,
-    "p95_ms": 8587,
-    "input_tokens": 10918,
-    "output_tokens": 4537,
-    "estimated_usd": 0.003489,
+    "avg_ms": 6826,
+    "p50_ms": 7713.5,
+    "p95_ms": 8885,
+    "input_tokens": 20684,
+    "output_tokens": 5565,
+    "estimated_usd": 0.00552,
     "fallbacks": 0,
     "rate_limits": 0,
-    "model_cases": 34
+    "model_cases": 35
   },
   "cases": [
     {
       "id": 1,
       "outcome": "direct",
       "calls": 5,
-      "input": 333,
-      "output": 278,
+      "input": 603,
+      "output": 331,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 1855
+      "ms": 2271
     },
     {
       "id": 2,
       "outcome": "direct",
       "calls": 5,
-      "input": 321,
-      "output": 184,
+      "input": 591,
+      "output": 168,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7783
+      "ms": 7576
     },
     {
       "id": 3,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 319,
-      "output": 126,
+      "input": 589,
+      "output": 95,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7380
+      "ms": 7464
     },
     {
       "id": 4,
       "outcome": "clarification",
       "calls": 1,
-      "input": 0,
-      "output": 0,
+      "input": 586,
+      "output": 422,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 261
+      "ms": 8323
     },
     {
       "id": 5,
       "outcome": "accepted_alternative",
       "calls": 8,
-      "input": 325,
-      "output": 206,
+      "input": 595,
+      "output": 166,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8868
+      "ms": 9057
     },
     {
       "id": 6,
       "outcome": "accepted_alternative",
       "calls": 7,
-      "input": 324,
-      "output": 178,
+      "input": 594,
+      "output": 408,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
@@ -105,45 +105,45 @@
       "id": 7,
       "outcome": "direct",
       "calls": 5,
-      "input": 322,
-      "output": 158,
+      "input": 592,
+      "output": 142,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7412
+      "ms": 7405
     },
     {
       "id": 8,
       "outcome": "direct",
       "calls": 5,
-      "input": 321,
-      "output": 141,
+      "input": 591,
+      "output": 117,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7897
+      "ms": 7984
     },
     {
       "id": 9,
       "outcome": "direct",
       "calls": 5,
-      "input": 320,
-      "output": 133,
+      "input": 590,
+      "output": 184,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8319
+      "ms": 7993
     },
     {
       "id": 10,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 323,
-      "output": 116,
+      "input": 593,
+      "output": 138,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7734
+      "ms": 7688
     },
     {
       "id": 11,
@@ -154,73 +154,73 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 277
+      "ms": 283
     },
     {
       "id": 12,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 318,
-      "output": 79,
+      "input": 588,
+      "output": 84,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7672
+      "ms": 7616
     },
     {
       "id": 13,
       "outcome": "direct",
       "calls": 5,
-      "input": 319,
-      "output": 99,
+      "input": 589,
+      "output": 140,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8093
+      "ms": 8390
     },
     {
       "id": 14,
       "outcome": "direct",
       "calls": 5,
-      "input": 322,
-      "output": 158,
+      "input": 592,
+      "output": 142,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8500
+      "ms": 7762
     },
     {
       "id": 15,
       "outcome": "accepted_alternative",
       "calls": 7,
-      "input": 321,
-      "output": 141,
+      "input": 591,
+      "output": 117,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8129
+      "ms": 8448
     },
     {
       "id": 16,
       "outcome": "direct",
       "calls": 5,
-      "input": 320,
-      "output": 133,
+      "input": 590,
+      "output": 184,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7499
+      "ms": 7936
     },
     {
       "id": 17,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 323,
-      "output": 116,
+      "input": 593,
+      "output": 138,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7919
+      "ms": 7592
     },
     {
       "id": 18,
@@ -231,73 +231,73 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 265
+      "ms": 439
     },
     {
       "id": 19,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 318,
-      "output": 79,
+      "input": 588,
+      "output": 84,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7464
+      "ms": 7329
     },
     {
       "id": 20,
       "outcome": "accepted_alternative",
       "calls": 7,
-      "input": 319,
-      "output": 97,
+      "input": 589,
+      "output": 140,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8295
+      "ms": 8961
     },
     {
       "id": 21,
       "outcome": "direct",
       "calls": 5,
-      "input": 322,
-      "output": 158,
+      "input": 592,
+      "output": 142,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8218
+      "ms": 7706
     },
     {
       "id": 22,
       "outcome": "direct",
       "calls": 5,
-      "input": 321,
-      "output": 141,
+      "input": 591,
+      "output": 117,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7836
+      "ms": 7890
     },
     {
       "id": 23,
       "outcome": "direct",
       "calls": 5,
-      "input": 320,
-      "output": 177,
+      "input": 590,
+      "output": 184,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8148
+      "ms": 8133
     },
     {
       "id": 24,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 323,
-      "output": 116,
+      "input": 593,
+      "output": 188,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7653
+      "ms": 7473
     },
     {
       "id": 25,
@@ -308,73 +308,73 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 259
+      "ms": 288
     },
     {
       "id": 26,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 318,
-      "output": 79,
+      "input": 588,
+      "output": 84,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7229
+      "ms": 7609
     },
     {
       "id": 27,
       "outcome": "direct",
       "calls": 5,
-      "input": 319,
-      "output": 128,
+      "input": 589,
+      "output": 140,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8587
+      "ms": 8099
     },
     {
       "id": 28,
       "outcome": "direct",
       "calls": 5,
-      "input": 322,
-      "output": 120,
+      "input": 592,
+      "output": 142,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8038
+      "ms": 8184
     },
     {
       "id": 29,
       "outcome": "accepted_alternative",
       "calls": 7,
-      "input": 321,
-      "output": 141,
+      "input": 591,
+      "output": 117,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8321
+      "ms": 8483
     },
     {
       "id": 30,
       "outcome": "direct",
       "calls": 5,
-      "input": 320,
-      "output": 133,
+      "input": 590,
+      "output": 184,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7605
+      "ms": 8885
     },
     {
       "id": 31,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 323,
-      "output": 116,
+      "input": 593,
+      "output": 184,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7684
+      "ms": 6498
     },
     {
       "id": 32,
@@ -385,73 +385,73 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 265
+      "ms": 269
     },
     {
       "id": 33,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 318,
-      "output": 79,
+      "input": 588,
+      "output": 84,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7671
+      "ms": 7516
     },
     {
       "id": 34,
       "outcome": "unavailable",
       "calls": 3,
-      "input": 319,
-      "output": 99,
+      "input": 589,
+      "output": 150,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8130
+      "ms": 7974
     },
     {
       "id": 35,
       "outcome": "direct",
       "calls": 5,
-      "input": 322,
-      "output": 158,
+      "input": 592,
+      "output": 142,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8714
+      "ms": 8174
     },
     {
       "id": 36,
       "outcome": "direct",
       "calls": 5,
-      "input": 321,
-      "output": 141,
+      "input": 591,
+      "output": 101,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7550
+      "ms": 8016
     },
     {
       "id": 37,
       "outcome": "direct",
       "calls": 5,
-      "input": 320,
-      "output": 134,
+      "input": 590,
+      "output": 184,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8055
+      "ms": 8405
     },
     {
       "id": 38,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 323,
-      "output": 116,
+      "input": 593,
+      "output": 138,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7924
+      "ms": 7393
     },
     {
       "id": 39,
@@ -462,18 +462,18 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 262
+      "ms": 362
     },
     {
       "id": 40,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 318,
-      "output": 79,
+      "input": 588,
+      "output": 84,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7304
+      "ms": 7450
     }
   ]
 }

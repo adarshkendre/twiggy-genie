@@ -70,6 +70,7 @@ h2,h3{margin:0;letter-spacing:-.65px}h2{font-size:20px}
 #messages{padding:12px 6%;line-height:1.55;overflow-wrap:anywhere}
 #messages:empty,[hidden],#mobile,#closeCart{display:none!important}
 .bubble,.preview{border-radius:17px;width:fit-content;max-width:95%;padding:13px 17px;margin:12px 0;background:var(--soft)}
+.bubble{white-space:pre-line}
 .user{margin-left:auto;background:#dff3e7}
 .preview{background:white;border:1px solid #b5d8c6;min-width:min(320px,100%)}
 .preview h3{color:var(--green)}

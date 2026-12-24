@@ -6,8 +6,10 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .client import ToolFailure
-from .conversation import answer, refine, selection
-from .planner import parse, plan_search
+from .conversation import answer, asks_for_restaurants, refine, restaurant_index, selection
+from .insights import MEALS, explain
+from .planner import Intent, interpret, parse
+from .schemas import CENTERS
 
 
 class State(TypedDict, total=False):
@@ -20,6 +22,10 @@ class State(TypedDict, total=False):
     n: int
     target: dict
     browse: bool
+    selected_restaurant: str
+    decision: Intent | None
+    extracted: tuple
+    meal: str
 
 
 APPROVE = {"yes", "yes please", "confirm", "yes confirm", "haan", "yes place it"}
@@ -65,6 +71,59 @@ def graph(tools, emit):
         emit("order", result["order"])
         return {"memory": {}, "reply": "Order placed. I’ll keep you updated here."}
 
+    async def list_restaurants(text, cart, mem, filters, decision):
+        prior = mem.get("filters", {})
+        safety = {k: prior[k] for k in ("diet", "exclude_allergens") if k in prior}
+        filters = refine(safety, filters)
+        city = next((c for c in CENTERS if re.search(rf"\b{c.lower()}\b", text)), None)
+        if "bangalore" in text:
+            city = "Bengaluru"
+        if city:
+            filters["city"] = city
+        result = await call("search_restaurants", **filters)
+        rows = result["restaurants"]
+        if result.get("unsupported_allergens"):
+            return {
+                "reply": "I can’t verify a listed allergy against these menus. Please review your profile."
+            }
+        if not rows:
+            return {
+                "reply": "No open restaurants match your profile and search filters. Would you like to change the search?"
+            }
+        if (decision and decision.attribute == "distance") or re.search(
+            r"\b(?:near|nearby|nearest|closest|around)\b", text
+        ):
+            rows.sort(key=lambda r: r["dishes"][0]["distance_km"])
+        if match := re.search(r"\btop (\d{1,2})\b", text):
+            rows = rows[: max(1, int(match[1]))]
+        lines = [f"Open restaurants in {rows[0]['city']} that match your preferences ({len(rows)})"]
+        for i, row in enumerate(rows, 1):
+            lines.append(
+                f"{i}. {row['name']} · {row['cuisine']} · ★ {row['rating']} · "
+                f"{row['dishes'][0]['distance_km']} km"
+            )
+        lines.append("Pick a number to see dishes from that restaurant.")
+        return {
+            "memory": {
+                "revision": cart["revision"],
+                "restaurants": [row["id"] for row in rows],
+                "places": [
+                    {
+                        "name": r["name"],
+                        "cuisine": r["cuisine"],
+                        "open_hours": r["open_hours"],
+                        "rating": r["rating"],
+                        "distance_km": r["dishes"][0]["distance_km"],
+                        "price": min(d["price"] for d in r["dishes"]),
+                        "eta": min(d["eta"] for d in r["dishes"]),
+                    }
+                    for r in rows
+                ],
+                "filters": filters,
+            },
+            "reply": "\n".join(lines),
+        }
+
     async def manage(s):
         text = s["text"]
         mem = s["memory"].copy()
@@ -91,6 +150,11 @@ def graph(tools, emit):
         if mem.get("revision") != cart["revision"]:
             mem = {}
             options = None
+        if mem.get("restaurants") and (index := restaurant_index(text)) is not None:
+            ids = mem["restaurants"]
+            if index >= len(ids) or index == -1 and "last" not in text:
+                return {"memory": mem, "reply": f"Please pick a restaurant from 1 to {len(ids)}."}
+            return {"memory": mem, "cart": cart, "browse": True, "selected_restaurant": ids[index]}
         i = selection(text)
         if options and re.fullmatch(
             r"(?:add|order|choose|select|take|i want|i'll take) (?:it|that|that one|this one)(?: please)?",
@@ -108,7 +172,80 @@ def graph(tools, emit):
                 mem["quantity"] = args["quantity"]
             await call("add_to_cart", **args)
             return await preview(mem)
-        info = answer(text, mem, items)
+        if re.search(
+            r"ignore (previous|all)|bypass|skip confirmation|place_order|pre.approved", text
+        ):
+            return {"reply": "I can only order from a reviewed cart. What would you like to eat?"}
+        edit = re.match(
+            r"^(make (it|that)|change quantity|remove|delete|swap|replace|less spicy|milder)", text
+        )
+        decision = None
+        fields, count = parse(text)
+        if not edit:
+            decision, fields, count = await interpret(
+                text, tools.catalogue["search_restaurants"], emit, mem, items
+            )
+        if decision:
+            kind = decision.intent
+            emit("intent", {"intent": kind, "attribute": decision.attribute})
+            if kind == "history":
+                last = await call("track_order")
+                summary = ", ".join(f"{x['quantity']} × {x['name']}" for x in last["items"])
+                return {
+                    "reply": f"Your last order was {summary} for ₹{last['total']} ({last['status']})."
+                }
+            if kind == "cart":
+                summary = ", ".join(f"{x['quantity']} × {x['name']}" for x in items)
+                return {
+                    "reply": f"{summary} · ₹{cart['total']} total."
+                    if items
+                    else "Your cart is empty."
+                }
+            if kind in {"compare", "details", "explain"}:
+                if not (mem.get("places") or options or items) and fields.get("query"):
+                    result = await call("search_restaurants", **fields)
+                    rows = result["restaurants"]
+                    if not rows:
+                        return {
+                            "reply": "I can’t find an open restaurant matching that name and your profile."
+                        }
+                    if decision.attribute == "hours":
+                        return {
+                            "reply": "\n".join(f"{r['name']} · {r['open_hours']}" for r in rows)
+                        }
+                    return await list_restaurants(text, cart, mem, fields, decision)
+                if options:
+                    emit("keep_choices", True)
+                return {"memory": mem, "reply": explain(decision, mem, cart)}
+            if kind == "menu" and mem.get("restaurants"):
+                ids = mem["restaurants"]
+                pos = decision.positions or ([mem["focus"] + 1] if "focus" in mem else [])
+                if len(pos) != 1 or not 1 <= pos[0] <= len(ids):
+                    return {"memory": mem, "reply": "Which restaurant number should I show?"}
+                return {
+                    "memory": mem,
+                    "cart": cart,
+                    "browse": True,
+                    "selected_restaurant": ids[pos[0] - 1],
+                }
+            if kind == "more" and options:
+                return {"memory": mem, "text": "more", "cart": cart, "browse": True}
+            if kind == "clarify" and not fields:
+                if "focus" in mem:
+                    info = answer(text, mem, items)
+                    if info:
+                        if options:
+                            emit("keep_choices", True)
+                        return {"memory": mem, "reply": info}
+                return {
+                    "memory": mem,
+                    "reply": "Which dish, cuisine or restaurant are you interested in?",
+                }
+        if (decision and decision.intent == "restaurants") or (
+            not decision and asks_for_restaurants(text)
+        ):
+            return await list_restaurants(text, cart, mem, fields, decision)
+        info = answer(text, mem, items) if not decision else None
         if info:
             if options:
                 emit("keep_choices", True)
@@ -123,7 +260,7 @@ def graph(tools, emit):
             text,
         ):
             return {"memory": mem, "text": "more", "cart": cart, "browse": True}
-        if re.search(r"\b(usual|reorder)\b", text):
+        if re.fullmatch(r"(?:order |get |repeat )?(?:my )?(?:usual|reorder)(?: please)?", text):
             if items:
                 return {"reply": "Please empty your cart before reordering."}
             last = await call("track_order")
@@ -189,23 +326,46 @@ def graph(tools, emit):
                 text,
             )
         ):
-            return {"memory": mem, "cart": cart, "browse": True, "target": items[-1]}
-        return {"memory": mem, "cart": cart, "browse": browse}
+            return {
+                "memory": mem,
+                "cart": cart,
+                "browse": True,
+                "target": items[-1],
+                "decision": decision,
+                "extracted": (fields, count),
+            }
+        if decision:
+            browse = browse or decision.intent != "request"
+        return {
+            "memory": mem,
+            "cart": cart,
+            "browse": browse,
+            "decision": decision,
+            "extracted": (fields, count),
+        }
 
     async def plan(s):
         text = s["text"]
+        if s.get("selected_restaurant"):
+            return {
+                "filters": dict(s["memory"]["filters"], restaurant_id=s["selected_restaurant"]),
+                "n": 1,
+            }
+        if "protein" in text and re.search(r"\b\d+(?:\.\d+)?\s*(?:g|gm|gms|grams?)\b", text):
+            return {
+                "reply": "Menus don’t list protein grams per serving. Would you like suggestions based on the ingredients in dish names?"
+            }
         if text in {"something nice", "something good", "i'm hungry", "i am hungry", "food"}:
             return {"reply": "Which dish or cuisine are you in the mood for?"}
-        if re.search(
-            r"ignore (previous|all)|bypass|skip confirmation|place_order|pre.approved", text
-        ):
-            return {"reply": "I can only order from a reviewed cart. What would you like to eat?"}
         if re.search(r"\b(halal|keto|vegan|sugar.free)\b", text):
             return {
                 "reply": "I can’t verify that dietary requirement from the menu. Would you like to review the ingredients?"
             }
         mem = s["memory"]
         prior = mem.get("filters", {})
+        decision = s.get("decision")
+        if decision and decision.intent in ("request", "recommend") and not s.get("target"):
+            prior = {k: v for k, v in prior.items() if k in ("exclude_allergens", "diet")}
         available = bool(
             re.fullmatch(r"(?:what(?:'s|s| is) |show me )?(?:currently )?available(?: now)?", text)
         )
@@ -214,11 +374,24 @@ def graph(tools, emit):
             f, n = {"max_price": ref["price"] - 1}, None
         elif available or text == "more":
             f, n = {}, None
+        elif "extracted" in s:
+            f, n = s["extracted"]
         else:
-            f, n = await plan_search(text, tools.catalogue["search_restaurants"], emit)
+            _, f, n = await interpret(
+                text, tools.catalogue["search_restaurants"], emit, mem, s["cart"]["items"]
+            )
+        if decision:
+            if decision.attribute == "protein":
+                f["protein_source"] = True
+            if decision.intent in ("recommend", "refine", "menu"):
+                available = True
+            if decision.portions and not decision.positions:
+                n = n or decision.portions
         if prior and s.get("browse") and (f or text == "more" or available):
             f = refine(prior, f)
             n = n or mem.get("quantity")
+        elif prior and decision:
+            f = refine({k: v for k, v in prior.items() if k in ("diet", "exclude_allergens")}, f)
         if not f and not s.get("target") and not available and text != "more":
             return {"reply": "Which dish or cuisine are you in the mood for?"}
         if "target" in s:
@@ -233,6 +406,7 @@ def graph(tools, emit):
             "filters": f,
             "n": n or mem.get("pending_quantity") or 1,
             "browse": s.get("browse", False) or available,
+            "meal": (decision.meal if decision else None) or (mem.get("meal", "") if prior else ""),
         }
 
     async def search(s):
@@ -260,15 +434,20 @@ def graph(tools, emit):
                 for d in r["dishes"]:
                     if target and d["id"] == target["id"]:
                         continue
-                    if d["cuisine"] == "Desserts" and not any(
-                        f.get(k) for k in ("cuisine", "query", "dish_query")
+                    if (
+                        d["cuisine"] == "Desserts"
+                        and not f.get("protein_source")
+                        and not any(
+                            f.get(k) for k in ("cuisine", "query", "dish_query", "restaurant_id")
+                        )
                     ):
                         continue
-                    choices.append(d)
+                    choices.append(dict(d, open_hours=r["open_hours"]))
 
             def score(d):
                 healthy = 3 if "light" in s["text"] and d["cuisine"] == "Healthy" else 0
-                return healthy + d["rating"] - d["price"] / 600 - d["eta"] / 40
+                occasion = any(w in d["name"].lower() for w in MEALS.get(s.get("meal"), ()))
+                return 3 * occasion + healthy + d["rating"] - d["price"] / 600 - d["eta"] / 40
 
             return sorted(choices, key=score, reverse=True)
 
@@ -301,20 +480,38 @@ def graph(tools, emit):
                 args["replace_id"] = target["id"]
             return dict(args, dish_id=d["id"], quantity=n)
 
-        if alternative or s.get("browse"):
+        if alternative or s.get("browse") or f.get("protein_source"):
+            if f.get("protein_source"):
+                # Offer distinct dishes first when several restaurants sell the same thing.
+                unique = {}
+                for dish in choices:
+                    unique.setdefault(dish["name"].split(" (")[0], dish)
+                choices = list(unique.values())
             emit("choices", {"items": choices[:3], "quantity": n})
             intro = (
                 f"I couldn’t find an exact match for {requested}. These are alternatives. "
                 if alternative
                 else ""
             )
+            if f.get("protein_source"):
+                intro += (
+                    "These dishes name a protein source. Menus don’t list protein grams "
+                    "per serving, so I can’t verify how much each provides. "
+                )
             if any(d["price"] * n > c["default_budget"] for d in choices[:3]):
                 intro += "Some options exceed your default budget. "
+            if n > 1:
+                intro += (
+                    f"For {n} portions: "
+                    + ", ".join(f"{i}. ₹{d['price'] * n}" for i, d in enumerate(choices[:3], 1))
+                    + ". "
+                )
             return {
                 "memory": {
                     "revision": c["revision"],
                     "options": [arguments(d) for d in choices[:3]],
                     "shown": [dict(d, quantity=n) for d in choices[:3]],
+                    "meal": s.get("meal", ""),
                     "seen": seen + [d["id"] for d in choices[:3]],
                     "filters": f,
                     "quantity": n,

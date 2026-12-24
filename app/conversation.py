@@ -5,6 +5,43 @@ import re
 ORDINALS = {"first": 0, "second": 1, "third": 2, "last": -1, "1": 0, "2": 1, "3": 2}
 
 
+def asks_for_restaurants(text):
+    text = re.sub(
+        r"\b(?:restaur[ae]nts?|resturants?|restraunts?|restarants?)\b", "restaurant", text
+    )
+    if re.search(r"\b(?:order|buy|add|checkout|cancel|swap|replace|closed)\b", text):
+        return False
+    if re.fullmatch(
+        r"(?:what['’]?s|what is|which places are) open(?:ed)?(?: now| nearby| near me| in my city)?",
+        text,
+    ):
+        return True
+    if not re.search(r"\b(?:restaurant|places to eat|eateries)\b", text):
+        return False
+    return bool(
+        re.search(
+            r"\b(?:list|show|find|suggest|recommend|nearby|open|opened|available|near me|in my city|around me)\b",
+            text,
+        )
+        or re.fullmatch(r"(?:any |all )?(?:restaurant|places to eat|eateries)", text)
+        or re.match(r"(?:which|what|are there any) restaurant (?:are|serve|have|can|offer)", text)
+    )
+
+
+def restaurant_index(text):
+    match = re.fullmatch(
+        r"(?:(?:show|see|browse|view|choose|select)(?: me)? )?(?:the )?"
+        r"(?:menu (?:of |for |from )?)?(?:the )?(?:restaurant |option )?"
+        r"#?(first|second|third|last|\d{1,2})(?:st|nd|rd|th)?"
+        r"(?: one| restaurant)?(?:'s)?(?: menu)?(?: please)?",
+        text,
+    )
+    if match:
+        value = match[1]
+        return int(value) - 1 if value.isdigit() else ORDINALS[value]
+    return None
+
+
 def selection(text):
     m = re.fullmatch(
         r"(?:(?:choose|select|add|order|take|i want|i'll take|go with) )?(?:the )?(?:option )?(first|second|third|last|[123])(?: one| option)?(?: please)?",

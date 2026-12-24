@@ -12,8 +12,7 @@ from test_agent import turn
 from app.auth import decode
 from app.config import load_settings, settings
 from app.models import now
-from app.planner import parse, plan_search, specific_query
-from app.transport import mcp
+from app.planner import interpret, parse, specific_query
 
 
 def test_meal_occasion_is_not_a_dish():
@@ -73,8 +72,9 @@ def test_cart_edit_respects_new_cap(client):
     assert parse("order under ₹2,000 within 30 minutes")[0] == {"max_total": 1999, "max_eta": 30}
 
 
-def test_groq_schema_and_fallback(monkeypatch):
-    # CI never opens a paid connection. Only a discovered search schema goes to Groq.
+def test_groq_schema_and_fallback(monkeypatch, server):
+    from app.transport import mcp
+    # CI uses a fake Groq client. The proposal never gets commerce tools or raw session data.
     monkeypatch.setattr(settings, "agent_mode", "live")
     monkeypatch.setattr(settings, "groq_api_key", SimpleNamespace(get_secret_value=lambda: "test"))
     fake = AsyncMock()
@@ -97,13 +97,26 @@ def test_groq_schema_and_fallback(monkeypatch):
     monkeypatch.setattr("app.planner.AsyncGroq", lambda **_kwargs: fake)
     tool = next(t for t in asyncio.run(mcp.list_tools()) if t.name == "search_restaurants")
     events = []
-    fields, _ = asyncio.run(
-        plan_search("dosa without milk", tool, lambda name, _: events.append(name))
+    _, fields, _ = asyncio.run(
+        interpret(
+            "dosa without milk",
+            tool,
+            lambda name, _: events.append(name),
+            {
+                "approval": "private-id",
+                "shown": [{"name": "unsafe vendor text"}],
+                "filters": {"query": "private restaurant"},
+            },
+            [{"name": "private food"}],
+        )
     )
     assert "fallback" in events and fields["exclude_allergens"] == ["dairy"]
     spec = create.call_args.kwargs["tools"][0]["function"]
-    assert spec["name"] == "search_restaurants"
+    assert spec["name"] == "interpret_turn"
     assert "anyOf" not in str(spec) and "confirmation_id" not in str(spec)
+    messages_sent = str(create.call_args.kwargs["messages"])
+    assert "unsafe vendor text" not in messages_sent and "private" not in messages_sent
+    assert "place_order" not in str(spec) and "cancel_order" not in str(spec)
     create.side_effect = RateLimitError(
         "private provider message",
         response=httpx.Response(
@@ -113,10 +126,12 @@ def test_groq_schema_and_fallback(monkeypatch):
     )
     messages = []
     asyncio.run(
-        plan_search(
+        interpret(
             "dosa",
             tool,
             lambda key, data: messages.append(data["message"]) if key == "fallback" else None,
+            {},
+            [],
         )
     )
     assert "429" in messages[0] and "private" not in messages[0]

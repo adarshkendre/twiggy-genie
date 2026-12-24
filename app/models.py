@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy import Column as C
@@ -45,6 +46,42 @@ class User(Base):
     created = timecol()
 
 
+class OAuthClient(Base):
+    __tablename__ = "oauth_clients"
+    id = pk()
+    redirects = C(ARRAY(String), nullable=False)
+    method = C(String, nullable=False)
+    secret_hash = C(String)
+    refresh = C(Boolean, nullable=False)
+    created = timecol()
+
+
+class OAuthGrant(Base):
+    __tablename__ = "oauth_grants"
+    id = pk()
+    client_id = C(String, ForeignKey("oauth_clients.id"), nullable=False)
+    user_id = C(String, ForeignKey("users.id"), index=True)
+    resource = C(String, nullable=False)
+    redirect = C(String, nullable=False)
+    challenge = C(String, nullable=False)
+    state = C(String)
+    pending_hash = C(String, unique=True)
+    code_hash = C(String, unique=True)
+    access_hash = C(String, unique=True)
+    access_until = C(DateTime(timezone=True))
+    expires = C(DateTime(timezone=True), nullable=False, index=True)
+    created = timecol()
+
+
+class OAuthRefresh(Base):
+    __tablename__ = "oauth_refresh"
+    digest = C(String, primary_key=True)
+    grant_id = C(
+        String, ForeignKey("oauth_grants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    used = C(Boolean, nullable=False, default=False)
+
+
 class Profile(Base):
     __tablename__ = "profiles"
     user_id = C(String, ForeignKey("users.id"), primary_key=True)
@@ -64,6 +101,7 @@ class Restaurant(Base):
     name = C(String, nullable=False)
     city = C(String, index=True, nullable=False)
     cuisine = C(String, index=True, nullable=False)
+    raw_description = C(Text)
     lat = C(Float, nullable=False)
     lng = C(Float, nullable=False)
     rating = C(Float, nullable=False)

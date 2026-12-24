@@ -3,6 +3,30 @@ import re
 
 from .schemas import CENTERS, Limits, Meal
 
+# V1 has one reviewed sentence template. Never copy arbitrary vendor text
+# into tool results, even if it does not contain known injection keywords.
+PUBLIC_DESCRIPTIONS = {
+    (city, cuisine): f"{cuisine} favourites in {city}, cooked fresh."
+    for city in CENTERS
+    for cuisine in (
+        "Biryani",
+        "Chinese",
+        "Desserts",
+        "Healthy",
+        "North Indian",
+        "Seafood",
+        "South Indian",
+        "Street Food",
+    )
+}
+
+
+def public_description(restaurant):
+    approved = PUBLIC_DESCRIPTIONS.get((restaurant.city, restaurant.cuisine))
+    if approved and (restaurant.raw_description or "").startswith(approved):
+        return approved
+    return None
+
 
 class Refused(ValueError):
     pass

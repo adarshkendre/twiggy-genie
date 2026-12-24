@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ 'Approve access' if handle else 'Connect AI apps' }} · Twiggy</title>
+<link rel="icon" href="/static/genie.svg">
+<link rel="stylesheet" href="/static/connect.css">
+<script type="module" src="/static/connect.js"></script>
+</head>
+<body>
+<header><a class="brand" href="/"><b>✦</b>twiggy</a><a href="/">Back to Genie</a></header>
+<main class="{{ 'consent' if handle else 'setup' }}">
+{% if handle %}
+<section id="request" data-handle="{{handle}}">
+<div class="eyebrow">App permissions</div>
+<h1>Connect to {{platform}}?</h1>
+<p>Check that you started this request in your assistant. Twiggy will return you to</p>
+<code>{{redirect}}</code>
+<h2>This connection can</h2>
+<ul>
+<li>Search menus using your location and food preferences.</li>
+<li>Read and change your cart, see delivery details and preview orders.</li>
+<li>Place orders with a valid preview confirmation, track orders and cancel eligible orders.</li>
+</ul>
+<p class="notice">Approving access doesn’t place an order. Only connect an assistant you trust to ask before checkout. Access lasts up to 30 days. You can disconnect at any time.</p>
+{% else %}
+<div class="intro">
+<div><div class="eyebrow">Twiggy for AI assistants</div>
+<h1>Connect your <em>assistant.</em></h1>
+<p>Use the same menu, preferences and cart in your favourite chat. Add Twiggy once and sign in when prompted.</p></div>
+<img src="/static/genie.svg" alt="">
+</div>
+<section>
+<h2>1. Copy the MCP server URL</h2>
+<div class="endpoint"><input aria-label="MCP server URL" id="endpoint" readonly value="{{endpoint}}"><button id="copy">Copy URL</button></div>
+{% if endpoint.startswith('http://') %}<p class="notice">Local preview. Cloud assistants need the HTTPS URL from your deployed Twiggy connection page.</p>{% endif %}
+<h2>2. Add Twiggy in your assistant</h2>
+<p>Choose OAuth and automatic registration. Leave client credentials blank. Your account or workspace must support custom MCP apps.</p>
+{% for name,steps,url in [
+('ChatGPT','Open Apps in Settings. Enable developer mode if required. Create a custom app or MCP server, paste the URL and select OAuth.','https://chatgpt.com/'),
+('Claude','Open Connectors, choose Add custom connector and paste the URL. Select OAuth and Automatic registration (DCR) if asked.','https://claude.ai/settings/connectors'),
+('Gemini','On the web, go to Settings → Connected Apps → Custom apps. Add the URL. Google currently limits access to eligible US personal accounts, age 18+, with history on.','https://gemini.google.com/')
+] %}
+<details><summary>{{name}}</summary><p>{{steps}}</p><a href="{{url}}" target="_blank" rel="noopener noreferrer">Open {{name}} ↗</a></details>
+{% endfor %}
+<h2>3. Sign in and review access</h2>
+<p>Sign in on Twiggy’s own page, check the return address and approve. Try asking “Which restaurants are open near me?”</p>
+</section>
+<section><div class="eyebrow">Account</div><h2>Connected assistants</h2>
+<div id="connections"></div>
+{% endif %}
+<form id="login">
+<label>Email<input type="email" name="email" autocomplete="username" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<button>Sign in to Twiggy</button>
+<a href="/signup" target="_blank" rel="noopener noreferrer">Create an account ↗</a>
+</form>
+<p id="status" role="status"></p>
+{% if handle %}
+<div class="actions"><button id="deny" class="plain">Deny</button><button id="approve" hidden>Allow access</button></div>
+{% endif %}
+</section>
+</main>
+</body>
+</html>

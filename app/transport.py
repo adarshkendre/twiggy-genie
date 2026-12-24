@@ -9,21 +9,26 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 from starlette.concurrency import run_in_threadpool
 
 from . import schemas as s
 from .auth import decode, identity
 from .commerce import execute
 from .config import settings
+from .oauth import resource, verify_access
 
 
 class Verifier:
     async def verify_token(self, token):
+        if token.startswith("twg_"):
+            return await run_in_threadpool(verify_access, token)
         try:
             claims = decode(token)
             return AccessToken(
                 token=token,
                 subject=claims["sub"],
+                resource=resource(),
                 client_id="twiggy",
                 expires_at=claims["exp"],
                 scopes=["commerce"],
@@ -44,7 +49,7 @@ mcp = FastMCP(
         issuer_url=base,
         resource_server_url=base + "/mcp",
         required_scopes=["commerce"],
-        validate_token_resource=False,
+        validate_token_resource=True,
     ),
     transport_security=TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
@@ -111,7 +116,19 @@ def publish(name, model, result, description):
             )
         )
     invoke.__signature__ = inspect.Signature(parameters, return_annotation=result)
-    mcp.add_tool(invoke, name=name, description=description, structured_output=True)
+    read_only = name in {"search_restaurants", "get_menu", "view_cart", "track_order"}
+    mcp.add_tool(
+        invoke,
+        name=name,
+        description=description,
+        structured_output=True,
+        annotations=ToolAnnotations(
+            readOnlyHint=read_only,
+            destructiveHint=name in {"add_to_cart", "place_order", "cancel_order"},
+            openWorldHint=False,
+        ),
+        meta={"securitySchemes": [{"type": "oauth2", "scopes": ["commerce"]}]},
+    )
     if model:
 
         def endpoint(data: model, uid=Depends(identity)):

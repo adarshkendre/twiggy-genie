@@ -11,6 +11,47 @@ from app.config import settings
 from app.pacing import GroqSchedule, retry_delay
 
 
+def test_restaurant_list_and_selection(client):
+    h = token(client, diet="nonveg", city="Pune", allergens=["soya sauce"])
+    rows = client.post("/api/search_restaurants", headers=h, json={}).json()["restaurants"]
+    data, tools = turn(client, h, "list of restaurent which is opened in my city")
+    assert tools == ["view_cart", "search_restaurants"]
+    assert "Pune" in data["reply"] and "Which dish" not in data["reply"]
+    assert all(f"\n{i}. {r['name']} ·" in data["reply"] for i, r in enumerate(rows, 1))
+    assert "choices" not in data and "preview" not in data
+    sid = data["session"]["id"]
+    bad, _ = turn(client, h, "99", sid)
+    assert "Please pick" in bad["reply"]
+    dishes, tools = turn(client, h, "show me the second restaurant's menu", sid)
+    assert "add_to_cart" not in tools
+    assert {d["restaurant_id"] for d in dishes["choices"]["items"]} == {rows[1]["id"]}
+    assert not client.post("/api/view_cart", headers=h, json={}).json()["items"]
+
+
+def test_restaurant_questions(client):
+    from app.conversation import asks_for_restaurants
+
+    for question in (
+        "what's open now",
+        "restaurants near me",
+        "list open resturants",
+        "show nearby restaurants",
+        "which restaurants are open in my city",
+    ):
+        assert asks_for_restaurants(question)
+    for text in ("which restaurant is it from", "order dosa from the restaurant", "show me dosa"):
+        assert not asks_for_restaurants(text)
+    h = token(client)
+    data, _ = turn(client, h, "show me dosa")
+    sid = data["session"]["id"]
+    data, _ = turn(client, h, "list open South Indian restaurants", sid)
+    assert "South Indian" in data["reply"] and "Chinese" not in data["reply"]
+    data, tools = turn(client, h, "1", sid)
+    assert "add_to_cart" not in tools and "choices" in data
+    data, tools = turn(client, h, "list open restaurants in Pune", sid)
+    assert "delivery city" in data["reply"] and "add_to_cart" not in tools
+
+
 def test_rate_limit_retry_and_pacing(monkeypatch):
     clock = [500.0]
     waits = []

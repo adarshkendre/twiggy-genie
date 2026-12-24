@@ -40,6 +40,7 @@ class Tools:
                 "Blocked by diet or allergen restrictions",
                 "Cart or prices changed",
                 "Restaurant unavailable",
+                "Update your delivery city first",
             ):
                 if message in reason:
                     raise ToolFailure(message + ".")

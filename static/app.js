@@ -9,11 +9,20 @@ let token=sessionStorage.token,profile,sid,cart,busy=false,toast,lastOrder=''
 function notify(text){clearTimeout(toast);$('toast').textContent=text;$('toast').hidden=false;toast=setTimeout(()=>$('toast').hidden=true,5000)}
 async function api(path,body,method=body?'POST':'GET'){
  const res=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
+ const type=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()
+ if(res.ok&&['chat','events'].includes(path)){
+  if(type!=='text/event-stream')throw Error('Could not open the live connection. Please refresh.')
+  return res
+ }
+ const data=type==='application/json'||type.endsWith('+json')?await res.json().catch(()=>null):null
  if(!res.ok){
   if(res.status===401&&token&&path!=='login'){sessionStorage.clear();location.assign('/login')}
-  throw Error((await res.json()).detail||'Request failed')
+  if(typeof data?.detail==='string')throw Error(data.detail)
+  const message=path==='eval/token'?'Twiggy could not start your guest session':'Twiggy could not complete your request'
+  throw Error(message+' (HTTP '+res.status+'). Please try again shortly.')
  }
- return ['chat','events'].includes(path)?res:res.json()
+ if(data===null)throw Error('Twiggy returned an unexpected response. Please refresh.')
+ return data
 }
 function modal(title){
  $('title').textContent=title;$('content').replaceChildren();$('modal').showModal();return $('content')
@@ -120,11 +129,15 @@ async function browse(){
  for(const r of data.restaurants){
   const card=el(root,'article','','card')
   el(card,'small',r.cuisine+' · ★ '+r.rating);el(card,'h3',r.name)
+  if(r.description)el(card,'p',r.description)
   el(card,'p',r.dishes[0].distance_km+' km · '+r.open_hours)
   el(card,'p',r.dishes.slice(0,2).map(d=>d.name).join(' · '))
   btn(card,'View menu',async()=>{
-   const menu=modal(r.name);el(menu,'p','Filtered for your profile')
-   for(const d of (await api('get_menu',{restaurant_id:r.id})).dishes) dishCard(menu,d,async()=>{
+   const menu=modal(r.name)
+   const result=await api('get_menu',{restaurant_id:r.id})
+   if(result.description)el(menu,'p',result.description)
+   el(menu,'p','Filtered for your profile')
+   for(const d of result.dishes) dishCard(menu,d,async()=>{
      try{renderCart(await api('add_to_cart',{dish_id:d.id}));$('modal').close();notify('Added '+d.name)}catch(e){el(menu,'p',e.message,'error');menu.lastChild.scrollIntoView()}
    })
   })

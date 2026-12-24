@@ -24,13 +24,14 @@
       "spice": 0
     },
     "avg_calls": 4.075,
-    "avg_ms": 840,
-    "p50_ms": 865.0,
-    "p95_ms": 1510,
+    "avg_ms": 726,
+    "p50_ms": 696.0,
+    "p95_ms": 1371,
     "input_tokens": 0,
     "output_tokens": 0,
     "estimated_usd": 0,
     "fallbacks": 0,
+    "rate_limits": 0,
     "model_cases": 0
   },
   "cases": [
@@ -41,8 +42,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 996
+      "ms": 757
     },
     {
       "id": 2,
@@ -51,8 +53,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1142
+      "ms": 767
     },
     {
       "id": 3,
@@ -61,8 +64,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 478
+      "ms": 359
     },
     {
       "id": 4,
@@ -71,8 +75,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 405
+      "ms": 292
     },
     {
       "id": 5,
@@ -81,8 +86,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1911
+      "ms": 1371
     },
     {
       "id": 6,
@@ -91,8 +97,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1601
+      "ms": 1016
     },
     {
       "id": 7,
@@ -101,8 +108,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1135
+      "ms": 698
     },
     {
       "id": 8,
@@ -111,8 +119,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 833
+      "ms": 654
     },
     {
       "id": 9,
@@ -121,8 +130,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1025
+      "ms": 698
     },
     {
       "id": 10,
@@ -131,8 +141,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 633
+      "ms": 400
     },
     {
       "id": 11,
@@ -141,8 +152,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 365
+      "ms": 370
     },
     {
       "id": 12,
@@ -151,8 +163,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 510
+      "ms": 443
     },
     {
       "id": 13,
@@ -161,8 +174,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 888
+      "ms": 707
     },
     {
       "id": 14,
@@ -171,8 +185,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1048
+      "ms": 743
     },
     {
       "id": 15,
@@ -181,8 +196,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1474
+      "ms": 1373
     },
     {
       "id": 16,
@@ -191,8 +207,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 953
+      "ms": 997
     },
     {
       "id": 17,
@@ -201,8 +218,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 609
+      "ms": 646
     },
     {
       "id": 18,
@@ -211,8 +229,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 436
+      "ms": 459
     },
     {
       "id": 19,
@@ -221,8 +240,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 521
+      "ms": 618
     },
     {
       "id": 20,
@@ -231,8 +251,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1441
+      "ms": 1479
     },
     {
       "id": 21,
@@ -241,8 +262,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1012
+      "ms": 1106
     },
     {
       "id": 22,
@@ -251,8 +273,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 869
+      "ms": 1026
     },
     {
       "id": 23,
@@ -261,8 +284,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1023
+      "ms": 1083
     },
     {
       "id": 24,
@@ -271,8 +295,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 624
+      "ms": 565
     },
     {
       "id": 25,
@@ -281,8 +306,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 414
+      "ms": 372
     },
     {
       "id": 26,
@@ -291,8 +317,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 491
+      "ms": 434
     },
     {
       "id": 27,
@@ -301,8 +328,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1011
+      "ms": 737
     },
     {
       "id": 28,
@@ -311,8 +339,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1016
+      "ms": 878
     },
     {
       "id": 29,
@@ -321,8 +350,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 1510
+      "ms": 1025
     },
     {
       "id": 30,
@@ -331,8 +361,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 861
+      "ms": 694
     },
     {
       "id": 31,
@@ -341,8 +372,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 592
+      "ms": 399
     },
     {
       "id": 32,
@@ -351,8 +383,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 378
+      "ms": 304
     },
     {
       "id": 33,
@@ -361,8 +394,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 548
+      "ms": 508
     },
     {
       "id": 34,
@@ -371,8 +405,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 484
+      "ms": 535
     },
     {
       "id": 35,
@@ -381,8 +416,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 969
+      "ms": 1170
     },
     {
       "id": 36,
@@ -391,8 +427,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 919
+      "ms": 1019
     },
     {
       "id": 37,
@@ -401,8 +438,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 944
+      "ms": 977
     },
     {
       "id": 38,
@@ -411,8 +449,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 555
+      "ms": 540
     },
     {
       "id": 39,
@@ -421,8 +460,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 437
+      "ms": 424
     },
     {
       "id": 40,
@@ -431,8 +471,9 @@
       "input": 0,
       "output": 0,
       "fallbacks": 0,
+      "rate_limits": 0,
       "violations": [],
-      "ms": 540
+      "ms": 387
     }
   ]
 }

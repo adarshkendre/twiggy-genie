@@ -1,0 +1,37 @@
+:root{font:16px/1.55 "Segoe UI",sans-serif;background:#f7f7f1;color:#202e28}
+*{box-sizing:border-box}
+body{margin:0}
+header,.brand,.intro,.endpoint,.actions,.connection{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{background:#fff;border-bottom:1px solid #e5e7df;padding:14px max(5%,calc((100% - 960px)/2))}
+a{color:#13664f;font-weight:650;text-underline-offset:4px}
+.brand{font-size:26px;letter-spacing:-1px;text-decoration:none;gap:7px}
+.brand b{display:grid;place-items:center;background:#f36533;color:white;border-radius:13px 13px 4px;width:36px;height:36px;font:26px Georgia}
+main{max-width:800px;margin:40px auto 70px;padding:0 18px}
+.consent{max-width:590px}
+.intro{margin:0 10px 28px}
+img{width:24%}
+h1{font-size:clamp(32px,5vw,49px);line-height:1.1;letter-spacing:-1.6px;margin:10px 0}
+em{font-family:Georgia,serif;color:#13664f}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;font-weight:750;color:#13664f}
+p{color:#53645b;margin:8px 0 14px}
+section{border-radius:24px;border:1px solid #e0e5dd;background:#fff;padding:clamp(18px,4vw,34px);margin-bottom:20px}
+h2{font-size:19px;margin:25px 0 8px}
+section>h2:first-child,.eyebrow+h2{margin-top:0}
+input,button,code{font:inherit;padding:11px 14px;border-radius:12px}
+code{font:14px/1.5 monospace;overflow-wrap:anywhere;background:#f5f6f0;display:block}
+input{width:100%;min-width:0;border:1px solid #cad6ca;background:#fbfcfa}
+button{background:#13664f;color:white;border:0;font-weight:650;cursor:pointer;white-space:nowrap}
+button:hover{background:#094633}
+button:disabled{opacity:.6}
+.plain,.plain:hover{background:#f2f4ef;color:#324438}
+details,.connection{padding:14px 2px;border-bottom:1px solid #e5e7df}
+summary{font-weight:700;cursor:pointer;color:#13664f}
+.notice{padding:12px 16px;background:#fff3e7;border-radius:12px;color:#814124;font-size:14px}
+ul{padding-left:20px}
+li+li{margin-top:8px}
+label{display:block;font-weight:600;margin:12px 0}
+label input{display:block;margin-top:5px;font-weight:400}
+form a{display:inline-block;margin:10px}
+#status{overflow-wrap:anywhere}
+.connection span{overflow-wrap:anywhere;min-width:0}
+@media(max-width:540px){main{margin-top:20px}.intro img{display:none}.endpoint{display:grid;grid-template-columns:1fr}.endpoint input{font-size:14px}.connection{flex-wrap:wrap}}

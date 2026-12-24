@@ -31,6 +31,12 @@ def load_settings() -> Settings:
     # Keep normal environment precedence for deployments and all other settings.
     local = dotenv_values(".env")
     environment = os.getenv("APP_ENV", local.get("APP_ENV", "local"))
+    # Render injects the assigned hostname, including any uniqueness suffix.
+    render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME", "")
+    if environment == "production" and render_host.endswith(".onrender.com"):
+        host = os.getenv("PUBLIC_HOST", "")
+        if not host or host.endswith(".onrender.com"):
+            return Settings(public_host=render_host)
     if environment == "local" and local.get("GROQ_API_KEY"):
         return Settings(groq_api_key=SecretStr(local["GROQ_API_KEY"]))
     return Settings()

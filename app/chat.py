@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import re
 from contextlib import suppress
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -80,8 +81,8 @@ async def chat(data: Prompt, auth=Depends(credentials)):
                             for role, text in [("user", data.message), ("assistant", reply)]
                         ]
                     )
-                for word in reply.split():
-                    emit("text", word + " ")
+                for word in re.findall(r"\S+\s*", reply):
+                    emit("text", word)
                     await asyncio.sleep(0.012)
                 emit("done", {})
             except OperationalError:

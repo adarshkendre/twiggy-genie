@@ -5,8 +5,10 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
-from . import auth, chat, simulator, transport, web
+from . import auth, chat, oauth, simulator, transport, web
 from .config import settings
 from .guardrails import Refused
 
@@ -24,6 +26,15 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
+
+
+@app.exception_handler(OperationalError)
+@app.exception_handler(PoolTimeout)
+async def database_unavailable(request: Request, exc: Exception):
+    return JSONResponse(
+        {"detail": "The database is temporarily unavailable. Please try again shortly."},
+        status_code=503,
+    )
 
 
 @app.exception_handler(Refused)
@@ -45,6 +56,7 @@ def health():
 
 
 app.include_router(auth.routes)
+app.include_router(oauth.routes)
 app.include_router(transport.routes)
 app.include_router(chat.routes)
 app.include_router(web.routes)

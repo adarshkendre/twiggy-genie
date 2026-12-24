@@ -6,7 +6,15 @@ from sqlalchemy import delete, select
 
 from .config import settings
 from .database import Session
-from .guardrails import TRACKED_ALLERGENS, allowed, combine, normalize, quote, require
+from .guardrails import (
+    TRACKED_ALLERGENS,
+    allowed,
+    combine,
+    normalize,
+    public_description,
+    quote,
+    require,
+)
 from .models import (
     Cart,
     CartItem,
@@ -36,6 +44,9 @@ from .schemas import (
 )
 
 STEPS = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
+PROTEIN_SOURCE = re.compile(
+    r"\b(?:paneer|dal|chole|sprouts|chicken|egg|fish|prawn|crab|mutton)\b", re.IGNORECASE
+)
 
 
 def explore_terms(query, city):
@@ -114,19 +125,25 @@ class Commerce:
                 q = q.where(
                     Dish.name.icontains(term, autoescape=True)
                     | Restaurant.name.icontains(term, autoescape=True)
-                      | Restaurant.cuisine.icontains(term, autoescape=True)
+                    | Restaurant.cuisine.icontains(term, autoescape=True)
                 )
         groups = {}
         for r, d in self.db.execute(
             q.order_by(Restaurant.rating.desc(), Dish.rating.desc(), Dish.price, Dish.id)
         ):
+            if a.protein_source and not PROTEIN_SOURCE.search(d.name):
+                continue
             if not allowed(d, self.p, a):
                 continue
             meal = quote(r, d, self.p)
             if a.max_eta is not None and meal.eta > a.max_eta:
                 continue
             if r.id not in groups:
-                groups[r.id] = Match(**RestaurantData.model_validate(r).model_dump(), dishes=[])
+                groups[r.id] = Match(
+                    **RestaurantData.model_validate(r).model_dump(),
+                    description=public_description(r),
+                    dishes=[],
+                )
             if len(groups[r.id].dishes) < 6:
                 groups[r.id].dishes.append(meal)
         return Results(restaurants=list(groups.values()))
@@ -135,7 +152,10 @@ class Commerce:
         r = self.db.get(Restaurant, a.restaurant_id)
         require(r and r.city == self.p.city and r.is_open, "Restaurant unavailable")
         dishes = self.db.scalars(select(Dish).where(Dish.restaurant_id == r.id).order_by(Dish.id))
-        return Menu(dishes=[quote(r, d, self.p) for d in dishes if allowed(d, self.p, Limits())])
+        return Menu(
+            description=public_description(r),
+            dishes=[quote(r, d, self.p) for d in dishes if allowed(d, self.p, Limits())],
+        )
 
     def view_cart(self):
         rules = Limits.model_validate(self.cart.restrictions)

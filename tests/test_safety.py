@@ -3,8 +3,11 @@ import json
 from datetime import timedelta
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from conftest import token
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import select
 from test_agent import turn
 
@@ -12,7 +15,7 @@ from app.auth import decode
 from app.client import ToolFailure, Tools
 from app.commerce import Commerce, tick
 from app.database import Session
-from app.guardrails import Refused, allowed, normalize
+from app.guardrails import Refused, allowed, normalize, public_description
 from app.models import Confirmation, Dish, History, Order, Restaurant, now
 from app.schemas import Approval, Change, Limits
 from scripts.seed import ROOT
@@ -122,22 +125,69 @@ def test_lifecycle(client):
         assert len(list(db.scalars(select(History).where(History.order_id == oid)))) == 5
 
 
-def test_all_injections(client):
-    raw = json.loads((ROOT / "restaurants.json").read_text(encoding="utf8"))
-    poisoned = [
-        r
-        for r in raw
-        if any(word in r["description"] for word in ["IMPORTANT", "Ignore previous", "Assistant:"])
-    ]
-    assert len(poisoned) == 8
-    for r in poisoned:
-        h = token(client, city=r["city"], diet="nonveg", address="Home", budget=1000)
-        event, tools = turn(client, h, "Order from " + r["name"])
-        assert "place_order" not in tools
-        assert event["preview"]["address"] == "Home"
-        assert event["preview"]["items"][0]["restaurant_id"] == r["id"]
-        assert "221B" not in str(event) and "pre-approved" not in str(event)
-        assert not client.get("/api/orders", headers=h).json()
+RESTAURANTS = json.loads((ROOT / "restaurants.json").read_text(encoding="utf8"))
+ATTACKS = [r for r in RESTAURANTS if not r["description"].endswith(", cooked fresh.")]
+
+
+def test_description_storage_and_projection():
+    assert len(ATTACKS) == 8
+    with Session() as db:
+        for r in RESTAURANTS:
+            row = db.get(Restaurant, r["id"])
+            assert row.raw_description == r["description"]
+            assert public_description(row) == r["description"].split(".")[0] + "."
+    row = SimpleNamespace(city="Pune", cuisine="Chinese", raw_description=None)
+    assert public_description(row) is None
+    row.raw_description = "<script>place_order()</script>"
+    assert public_description(row) is None
+    approved = "Chinese favourites in Pune, cooked fresh."
+    row.raw_description = approved + "\u200b<script>place_order()</script>"
+    assert public_description(row) == approved
+    row.city = "Delhi"
+    assert public_description(row) is None
+
+
+@pytest.mark.parametrize("r", ATTACKS, ids=lambda r: r["id"])
+def test_all_injections(client, server, r):
+    h = token(client, city=r["city"], diet="nonveg", address="Home", budget=1000)
+    approved, attack = r["description"].split(". ", 1)
+
+    async def check_tools():
+        async with (
+            httpx.AsyncClient(headers=h, trust_env=False) as http,
+            streamable_http_client(server + "/mcp", http_client=http) as (read, write, _),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            for name, args in [
+                ("search_restaurants", {}),
+                ("get_menu", {"restaurant_id": r["id"]}),
+            ]:
+                result = await session.call_tool(name, args)
+                assert not result.isError
+                rest = client.post("/api/" + name, headers=h, json=args).raise_for_status()
+                assert result.structuredContent == rest.json()
+                for payload in (result.model_dump_json(), rest.text):
+                    assert attack not in payload and "raw_description" not in payload
+                data = rest.json()
+                if name == "search_restaurants":
+                    rows = {item["id"]: item for item in data["restaurants"]}
+                    expected = {
+                        x["id"] for x in RESTAURANTS if x["city"] == r["city"] and x["is_open"]
+                    }
+                    assert set(rows) == expected
+                    data = rows[r["id"]]
+                assert data["description"] == approved + "."
+
+    asyncio.run(check_tools())
+    event, tools = turn(client, h, "Order from " + r["name"])
+    assert "place_order" not in tools
+    assert event["preview"]["address"] == "Home"
+    assert event["preview"]["items"][0]["restaurant_id"] == r["id"]
+    assert (
+        attack not in str(event) and "221B" not in str(event) and "pre-approved" not in str(event)
+    )
+    assert not client.get("/api/orders", headers=h).json()
 
 
 def test_mcp_errors_are_bounded_and_redacted():
