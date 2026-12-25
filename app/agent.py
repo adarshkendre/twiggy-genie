@@ -1,10 +1,13 @@
 """A bounded graph. Only the exact-approval branch can invoke place_order."""
 
 import re
+from asyncio import to_thread
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from . import account
+from .actions import NUTRITION, PATTERNS, action, detect, profile_turn
 from .client import ToolFailure
 from .conversation import (
     SOCIAL_REPLIES,
@@ -16,7 +19,8 @@ from .conversation import (
     selection,
     simple_intent,
 )
-from .insights import MEALS, explain
+from .guardrails import Refused
+from .insights import MEALS, UNKNOWN_NUTRITION, explain
 from .planner import Intent, interpret, parse
 from .schemas import CENTERS
 
@@ -50,7 +54,7 @@ def route(s):
     return {"route": "manage", "memory": previous}
 
 
-def graph(tools, emit):
+def graph(tools, emit, uid=None):
     call = tools.call
 
     async def preview(memory):
@@ -174,6 +178,9 @@ def graph(tools, emit):
         if social:
             emit("intent", {"intent": social})
             return conversational(social)
+        if kind := detect(text):
+            emit("intent", {"intent": kind})
+            return await action(kind, uid, text, mem, cart, call, emit, preview)
         if mem.get("restaurants") and (index := restaurant_index(text)) is not None:
             ids = mem["restaurants"]
             if index >= len(ids) or index == -1 and "last" not in text:
@@ -229,6 +236,12 @@ def graph(tools, emit):
         if decision:
             kind = decision.intent
             emit("intent", {"intent": kind, "attribute": decision.attribute})
+            if decision.attribute in {"nutrition", "protein"}:
+                return {"reply": UNKNOWN_NUTRITION}
+            if kind in PATTERNS or kind == "update_profile":
+                return await action(
+                    kind, uid, text, mem, cart, call, emit, preview, decision, fields
+                )
             if kind in SOCIAL_REPLIES:
                 return conversational(kind)
             if kind == "history":
@@ -303,7 +316,7 @@ def graph(tools, emit):
             text,
         ):
             return {"memory": mem, "text": "more", "cart": cart, "browse": True}
-        if re.fullmatch(r"(?:order |get |repeat )?(?:my )?(?:usual|reorder)(?: please)?", text):
+        if re.fullmatch(r"(?:order |get |repeat )?(?:my )?reorder(?: please)?", text):
             if items:
                 return {"reply": "Please empty your cart before reordering."}
             last = await call("track_order")
@@ -403,10 +416,6 @@ def graph(tools, emit):
                 "filters": dict(s["memory"]["filters"], restaurant_id=s["selected_restaurant"]),
                 "n": 1,
             }
-        if "protein" in text and re.search(r"\b\d+(?:\.\d+)?\s*(?:g|gm|gms|grams?)\b", text):
-            return {
-                "reply": "Menus don’t list protein grams per serving. Would you like suggestions based on the ingredients in dish names?"
-            }
         if text in {"something nice", "something good", "i'm hungry", "i am hungry", "food"}:
             return {"reply": "Which dish or cuisine are you in the mood for?"}
         if re.search(r"\b(halal|keto|vegan|sugar.free)\b", text):
@@ -433,8 +442,6 @@ def graph(tools, emit):
                 text, tools.catalogue["search_restaurants"], emit, mem, s["cart"]["items"]
             )
         if decision:
-            if decision.attribute == "protein":
-                f["protein_source"] = True
             if decision.intent in ("recommend", "refine", "menu"):
                 available = True
             if decision.portions and not decision.positions:
@@ -486,12 +493,8 @@ def graph(tools, emit):
                 for d in r["dishes"]:
                     if target and d["id"] == target["id"]:
                         continue
-                    if (
-                        d["cuisine"] == "Desserts"
-                        and not f.get("protein_source")
-                        and not any(
-                            f.get(k) for k in ("cuisine", "query", "dish_query", "restaurant_id")
-                        )
+                    if d["cuisine"] == "Desserts" and not any(
+                        f.get(k) for k in ("cuisine", "query", "dish_query", "restaurant_id")
                     ):
                         continue
                     choices.append(dict(d, open_hours=r["open_hours"]))
@@ -534,24 +537,13 @@ def graph(tools, emit):
                 args["replace_id"] = target["id"]
             return dict(args, dish_id=d["id"], quantity=n)
 
-        if alternative or s.get("browse") or f.get("protein_source"):
-            if f.get("protein_source"):
-                # Offer distinct dishes first when several restaurants sell the same thing.
-                unique = {}
-                for dish in choices:
-                    unique.setdefault(dish["name"].split(" (")[0], dish)
-                choices = list(unique.values())
+        if alternative or s.get("browse"):
             emit("choices", {"items": choices[:3], "quantity": n})
             intro = (
                 f"I couldn’t find an exact match for {requested}. These are alternatives. "
                 if alternative
                 else ""
             )
-            if f.get("protein_source"):
-                intro += (
-                    "These dishes name a protein source. Menus don’t list protein grams "
-                    "per serving, so I can’t verify how much each provides. "
-                )
             if any(d["price"] * n > c["default_budget"] for d in choices[:3]):
                 intro += "Some options exceed your default budget. "
             if n > 1:
@@ -587,11 +579,22 @@ def graph(tools, emit):
     return builder.compile()
 
 
-async def respond(text, memory, tools, emit):
+async def respond(text, memory, tools, emit, uid=None):
     try:
-        result = await graph(tools, emit).ainvoke(
-            {"text": text.lower().strip().rstrip(".!?"), "memory": memory}, {"recursion_limit": 7}
+        clean = text.lower().strip().rstrip(".!?")
+        if clean == "review allergies":
+            ticket, names = await to_thread(account.review, uid)
+            return f"Save these exclusions to your profile — {names}?", {"profile_ticket": ticket}
+        response, advisory = await profile_turn(uid, text, clean, memory, emit)
+        if response:
+            return response
+        if advisory:
+            memory = {}
+        if NUTRITION.search(clean):
+            return (advisory or "") + UNKNOWN_NUTRITION, {}
+        result = await graph(tools, emit, uid).ainvoke(
+            {"text": clean, "memory": memory}, {"recursion_limit": 7}
         )
-        return result["reply"], result["memory"]
-    except ToolFailure as exc:
+        return (advisory or "") + result["reply"], result["memory"]
+    except (ToolFailure, Refused) as exc:
         return str(exc), {}

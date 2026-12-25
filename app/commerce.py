@@ -44,9 +44,6 @@ from .schemas import (
 )
 
 STEPS = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
-PROTEIN_SOURCE = re.compile(
-    r"\b(?:paneer|dal|chole|sprouts|chicken|egg|fish|prawn|crab|mutton)\b", re.IGNORECASE
-)
 
 
 def explore_terms(query, city):
@@ -90,10 +87,14 @@ class Commerce:
         self.cart = db.get(Cart, uid, with_for_update=write)
         self.p = db.get(Profile, uid)
         require(self.p and self.cart, "Unknown account")
+        self.pending = (self.cart.pending_profile or {}).get("allergens", [])
+        self.effective = Personal.model_validate(self.p).model_copy(
+            update={"allergens": self.p.allergens + self.pending}
+        )
 
     def search_restaurants(self, a):
         require(a.city in (None, self.p.city), "Update your delivery city first")
-        unknown = normalize(self.p.allergens + a.exclude_allergens) - TRACKED_ALLERGENS
+        unknown = normalize(self.effective.allergens + a.exclude_allergens) - TRACKED_ALLERGENS
         if unknown:
             return Results(restaurants=[], unsupported_allergens=sorted(unknown))
         q = (
@@ -131,9 +132,7 @@ class Commerce:
         for r, d in self.db.execute(
             q.order_by(Restaurant.rating.desc(), Dish.rating.desc(), Dish.price, Dish.id)
         ):
-            if a.protein_source and not PROTEIN_SOURCE.search(d.name):
-                continue
-            if not allowed(d, self.p, a):
+            if not allowed(d, self.effective, a):
                 continue
             meal = quote(r, d, self.p)
             if a.max_eta is not None and meal.eta > a.max_eta:
@@ -154,7 +153,7 @@ class Commerce:
         dishes = self.db.scalars(select(Dish).where(Dish.restaurant_id == r.id).order_by(Dish.id))
         return Menu(
             description=public_description(r),
-            dishes=[quote(r, d, self.p) for d in dishes if allowed(d, self.p, Limits())],
+            dishes=[quote(r, d, self.p) for d in dishes if allowed(d, self.effective, Limits())],
         )
 
     def view_cart(self):
@@ -169,7 +168,7 @@ class Commerce:
         items = []
         for item, d, r in self.db.execute(q.with_for_update(read=True)):
             require(r.is_open and r.city == self.p.city, "Restaurant unavailable")
-            require(allowed(d, self.p, rules), "Blocked by diet or allergen restrictions")
+            require(allowed(d, self.effective, rules), "Blocked by diet or allergen restrictions")
             items.append(Line(**quote(r, d, self.p).model_dump(), quantity=item.quantity))
         # V1's schema restricts unit prices to whole INR. Never round fractional input.
         subtotal = sum((Decimal(i.price) * i.quantity for i in items), Decimal(0))
@@ -178,6 +177,7 @@ class Commerce:
             rules.max_total is None or total <= rules.max_total, "Cart exceeds your explicit budget"
         )
         return Basket(
+            pending_allergens=self.pending,
             default_budget=self.p.budget,
             items=items,
             total=total,
@@ -186,17 +186,31 @@ class Commerce:
         )
 
     def clear(self):
+        self.cart.invite_hash = self.cart.invite_until = None
         self.db.execute(delete(CartItem).where(CartItem.user_id == self.uid))
         self.cart.restrictions = {}
         self.cart.revision += 1
 
     def update_profile(self, a):
+        require(
+            normalize(self.pending) <= normalize(a.allergens),
+            "Review allergies in chat before dropping temporary exclusions.",
+        )
+        self.cart.pending_profile = None
         self.clear()
         for name, val in a.model_dump().items():
             setattr(self.p, name, val)
         return Personal.model_validate(self.p)
 
     def add_to_cart(self, a):
+        if a.additional:
+            require(a.quantity and not a.set_quantity and not a.replace_id, "Invalid bundle")
+            self.add_to_cart(a.model_copy(update={"additional": []}))
+            for portion in a.additional:
+                result = self.add_to_cart(
+                    a.model_copy(update={**portion.model_dump(), "additional": []})
+                )
+            return result
         db = self.db
         require(db.get(Dish, a.dish_id), "Unknown dish")
         item = db.get(CartItem, (self.uid, a.dish_id))

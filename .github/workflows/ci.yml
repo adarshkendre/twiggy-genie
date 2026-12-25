@@ -31,3 +31,4 @@ jobs:
       - run: python -m scripts.seed && python -m scripts.seed
       - run: python -m pytest -q
       - run: python -m evals.run
+      - run: python -m evals.run --variants

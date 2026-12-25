@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
-from . import auth, chat, oauth, simulator, transport, web
+from . import account, auth, chat, oauth, simulator, transport, web
 from .config import settings
 from .guardrails import Refused
 
@@ -56,6 +56,7 @@ def health():
 
 
 app.include_router(auth.routes)
+app.include_router(account.routes)
 app.include_router(oauth.routes)
 app.include_router(transport.routes)
 app.include_router(chat.routes)

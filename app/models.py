@@ -129,6 +129,16 @@ class Cart(Base):
     user_id = C(String, ForeignKey("users.id"), primary_key=True)
     revision = C(Integer, nullable=False, default=0)
     restrictions = C(JSONB, nullable=False, default=dict)
+    pending_profile = C(JSONB)
+    invite_hash = C(String, unique=True)
+    invite_until = C(DateTime(timezone=True))
+
+
+class Favourite(Base):
+    __tablename__ = "favourites"
+    user_id = C(String, ForeignKey("users.id"), primary_key=True)
+    dish_id = C(String, ForeignKey("dishes.id"), primary_key=True)
+    created = timecol()
 
 
 class CartItem(Base):

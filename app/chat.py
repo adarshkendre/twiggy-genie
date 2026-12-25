@@ -73,7 +73,7 @@ async def chat(data: Prompt, auth=Depends(credentials)):
                     room = db.get(Chat, sid, with_for_update={"nowait": True})
                     emit("session", {"id": sid})
                     async with asyncio.timeout(40), connect(token, emit) as tools:
-                        reply, memory = await respond(data.message, room.memory, tools, emit)
+                        reply, memory = await respond(data.message, room.memory, tools, emit, uid)
                     room.memory = memory
                     db.add_all(
                         [

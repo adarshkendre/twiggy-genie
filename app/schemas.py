@@ -104,9 +104,6 @@ class Limits(Schema):
 
 
 class Search(Limits):
-    protein_source: bool = Field(
-        False, description="Match named protein sources in dish names. No measured nutrition data."
-    )
     dish_query: Name | None = None
     query: Name | None = None
     cuisine: Name | None = None
@@ -125,7 +122,13 @@ class MenuRequest(Schema):
     restaurant_id: Name
 
 
+class Portion(Schema):
+    dish_id: Name
+    quantity: int = Field(ge=1, le=50)
+
+
 class Change(Limits):
+    additional: list[Portion] = Field(default_factory=list, max_length=5)
     dish_id: Name
     quantity: int = Field(1, ge=0, le=50)
     set_quantity: bool = False
@@ -137,6 +140,7 @@ class Line(Meal):
 
 
 class Basket(Schema):
+    pending_allergens: list[str] = Field(default_factory=list)
     default_budget: int
     items: list[Line]
     total: int

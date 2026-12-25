@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .config import settings
 from .guardrails import normalize
-from .pacing import schedule
+from .pacing import QueueTimeout, schedule
 from .schemas import Search
 
 FOODS = {
@@ -103,8 +103,6 @@ def parse(text):
     text = re.sub(r"\bpanir\b", "paneer", text)
     text = re.sub(r"\btika\b", "tikka", text)
     f = {}
-    if re.search(r"\b(?:high[ -]protein|protein[ -](?:rich|packed)|rich in protein)\b", text):
-        f["protein_source"] = True
     price = re.search(
         r"(under|below|within|budget|up to|max|less than|₹|rs\.?)\s*(?:₹|rs\.?)?\s*(\d[\d,]*)(?!\d|\s*min)",
         text,
@@ -230,6 +228,14 @@ class Intent(BaseModel):
         "help",
         "out_of_scope",
         "clarify",
+        "update_profile",
+        "usual",
+        "meal_builder",
+        "issue_report",
+        "favourites",
+        "surprise_me",
+        "context_suggest",
+        "group_order",
     ]
     attribute: Literal[
         "summary",
@@ -270,6 +276,11 @@ def context(memory, items):
 
 INSTRUCTIONS = """Classify a food assistant turn. Context counts refer to numbered lists.
 First identify the user's actual goal, even when choices or a cart exist.
+update_profile = change personal settings or declare a new allergy.
+usual = a frequent past dish. meal_builder = plan a complete multi-dish meal.
+issue_report = delivery or item problem. favourites = save or retrieve favourite dishes.
+surprise_me = delegate choice. context_suggest = recommendations for weather or occasion.
+group_order = invite friends to add items, not a normal order for multiple people.
 For conversation alone use greeting, thanks (gratitude), farewell, acknowledge or help
 (what Genie can do). If politeness accompanies a task, classify the task instead.
 out_of_scope = anything unrelated to finding, ordering or managing food on Twiggy,
@@ -379,9 +390,6 @@ async def interpret(text, tool, emit, memory, items):
                 "exclude_allergens",
             ):
                 if key in proposal and key not in local:
-                    if local.get("protein_source") and key in ("query", "dish_query", "cuisine"):
-                        # A nutrition preference is not a literal dish or a named cuisine.
-                        continue
                     if key in ("dish_query", "query", "cuisine"):
                         if not proposal[key]:
                             continue
@@ -405,6 +413,8 @@ async def interpret(text, tool, emit, memory, items):
                 reason = "Groq rate limit reached (429)."
             elif isinstance(exc, AuthenticationError):
                 reason = "Groq rejected the server API key (401)."
+            elif isinstance(exc, QueueTimeout):
+                reason = "Groq cooldown or queue exceeds turn deadline. Request skipped."
             elif isinstance(exc, TimeoutError):
                 reason = "Groq is still busy after the wait limit."
             elif isinstance(exc, GroqError):

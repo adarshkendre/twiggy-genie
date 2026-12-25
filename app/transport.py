@@ -69,7 +69,7 @@ TOOLS = {
     "add_to_cart": (
         s.Change,
         s.Basket,
-        "Add portions, set_quantity for absolute count, 0 removes. replace_id swaps an existing item. Include request diet, exclude_allergens and explicit max_total on every add.",
+        "Add portions, optionally with additional dishes atomically. set_quantity for absolute count, 0 removes. replace_id swaps an existing item. Include request diet, exclude_allergens and explicit max_total on every add.",
     ),
     "view_cart": (None, s.Basket, "Show current cart, total INR and ETA."),
     "preview_order": (

@@ -92,6 +92,10 @@ function renderCart(c){
  if(cart&&c.revision<cart.revision)return
  cart=c
  const root=$('cart');root.replaceChildren()
+ if(c.pending_allergens?.length){
+   el(root,'p','Temporary exclusions · '+c.pending_allergens.join(', '))
+   btn(root,'Review allergies',()=>ask('review allergies'))
+ }
  const n=c.items.reduce((n,d)=>n+d.quantity,0)
  $('qty').textContent=n;$('count').textContent=n+(n===1?' item':' items')
  if(!n){
@@ -202,6 +206,12 @@ async function ask(message){
  try{
   await read(await api('chat',{message,session_id:sid}),(kind,value)=>{
     if(kind==='session')sid=value.id
+    if(kind==='group_invite'){
+      const link=location.origin+'/#join='+value.code
+      const input=el(trace,'input')
+      input.readOnly=true;input.value=link;input.setAttribute('aria-label','Private group link')
+      btn(trace,'Copy invite link',async()=>{await navigator.clipboard.writeText(link);notify('Invite copied')})
+    }
     if(kind==='keep_choices'){
       const last=root.querySelectorAll('.choices')
       last[last.length-1]?.querySelectorAll('button').forEach(b=>b.disabled=false)
@@ -242,6 +252,7 @@ async function ask(message){
     btn(row,approval?'Yes, confirm':'Confirm again',()=>ask('Yes'),'primary')
     btn(row,'No',()=>ask('No'),'outline')
   }
+  await refreshProfile()
   renderCart(await api('view_cart',{}))
  }catch(e){reply.textContent=e.message}
  finally{busy=$('send').disabled=$('reset').disabled=false;scroll()}
@@ -278,15 +289,39 @@ async function watch(){
   await new Promise(r=>setTimeout(r,3500))
  }
 }
+async function refreshProfile(){
+ profile=await api('profile')
+ $('city').textContent=profile.city
+ $('tags').replaceChildren()
+ for(const t of [profile.diet==='veg'?'Vegetarian':profile.diet,...profile.allergens.map(a=>'No '+a),'₹'+profile.budget+' budget'])el($('tags'),'span',t)
+}
+async function joinGroup(code){
+ const root=modal('Add to a group order')
+ const menu=await api('group/menu',{code})
+ el(root,'p','Delivery in '+menu.city+' · Each click adds one portion to the host’s cart. Only the host can check out.')
+ if(!menu.items.length)el(root,'p','No shared dishes match your preferences.')
+ for(const d of menu.items){
+   const card=el(root,'article','','card')
+   el(card,'strong',d.name+' · ₹'+d.price)
+   el(card,'p',d.restaurant+' · '+d.veg_type+' · Listed allergens: '+(d.allergens.join(', ')||'none'))
+   btn(card,'Add to group',async()=>{
+     await api('group/add',{code,dish_id:d.id})
+     el(card,'p','Added one portion to the group cart.')
+   })
+ }
+}
 try{
  if(!token){
   token=(await api('eval/token',{diet:'veg',city:'Bengaluru',allergens:[],budget:500})).token
   sessionStorage.token=token;sessionStorage.guest='1'
  }
- profile=await api('profile')
- $('city').textContent=profile.city
- for(const t of [profile.diet==='veg'?'Vegetarian':profile.diet,...profile.allergens.map(a=>'No '+a),'₹'+profile.budget+' budget'])el($('tags'),'span',t)
+ await refreshProfile()
  renderCart(await api('view_cart',{}))
  if(document.body.dataset.page!=='/')auth(document.body.dataset.page.slice(1))
  watch()
+ if(/^#join=[\w-]{43}$/.test(location.hash)){
+   const code=location.hash.slice(6)
+   history.replaceState(null,'','/')
+   await joinGroup(code)
+ }
 }catch(e){notify(e.message)}

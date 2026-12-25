@@ -14,7 +14,11 @@ flowchart LR
   API --> S[Commerce service]
   MCP --> S
   S -->|SQLAlchemy transaction| PG[(PostgreSQL)]
-  AG -->|chat state only| PG
+  AG -->|chat state| PG
+  AG -->|authenticated user| A[Account actions]
+  API -->|group invite| A
+  A -->|profile and preferences| PG
+  A -->|eligibility and cart checks| S
   SIM[Simulator] -->|row locks| PG
   PG -->|cart revisions and statuses| SSE[Event stream]
   SSE --> UI
@@ -26,6 +30,8 @@ flowchart LR
 erDiagram
   USERS ||--|| PROFILES : owns
   USERS ||--|| CARTS : owns
+  USERS ||--o{ FAVOURITES : saves
+  DISHES ||--o{ FAVOURITES : identifies
   CARTS ||--o{ CART_ITEMS : contains
   RESTAURANTS ||--o{ DISHES : serves
   DISHES ||--o{ CART_ITEMS : references
@@ -42,6 +48,10 @@ erDiagram
 The user ID is also the cart and profile primary key. A composite key prevents duplicate cart rows for one dish. Placed lines preserve quantity, name and unit price. All supplied prices are integers in rupees. Commerce sums line totals with Decimal and serializes the exact whole-rupee result. There are no invented discounts, taxes or delivery charges. A fractional-price extension must migrate amounts to paise before importing fractional values.
 
 Foreign keys link records. Email and the order confirmation reference are unique. Owner, restaurant, cuisine, session and status lookups have indexes. Timestamps are timezone-aware UTC. PostgreSQL arrays hold the small allergen sets. JSONB stores cart restrictions, the confirmation snapshot and the agent's bounded working memory. Orders, purchased items and transitions remain relational. Alembic owns DDL. Reloading the catalogue never rewrites order items.
+
+Account actions use the authenticated chat owner. A cart stores one pending profile patch with a unique ticket. Chat memory holds the ticket for confirmation. Pending allergies restrict eligibility immediately across sessions, including REST and MCP. Changes invalidate previews through the cart revision. Confirming an address clears the cart and old coordinates. Confirming an allergy preserves eligible lines. Explicitly declining a change never restores removed lines.
+
+Group invitations use a random code in a URL fragment. The browser sends it in authenticated POST bodies to `/api/group/menu` and `/api/group/add`. The host cart stores a digest and an expiry. Both cart rows are locked in stable order before checking the invitation and both profiles. A contribution adds one portion through Commerce. It grants no read access to the host cart or approval. Favourites and historical frequency ranking use the authenticated owner and current eligible catalogue.
 
 ## Commerce flow
 

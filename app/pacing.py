@@ -23,6 +23,10 @@ def retry_delay(headers, attempt):
     return 2 ** (attempt + 1)
 
 
+class QueueTimeout(TimeoutError):
+    """The provider request was never sent because the schedule is full."""
+
+
 class GroqSchedule:
     def __init__(self):
         self.lock = Lock()
@@ -34,7 +38,7 @@ class GroqSchedule:
                 now = time.monotonic()
                 delay = self.next_start - now
                 if self.next_start > deadline or now > deadline:
-                    raise TimeoutError("Groq queue exceeds this turn's wait budget")
+                    raise QueueTimeout("Groq queue exceeds this turn's wait budget")
                 if delay <= 0:
                     self.next_start = now + settings.groq_min_interval_seconds
                     return

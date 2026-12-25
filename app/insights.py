@@ -9,6 +9,8 @@ MEALS = {
     "dinner": ("curry", "paneer", "dal", "biryani", "thali"),
 }
 
+UNKNOWN_NUTRITION = "I don’t know. These menus don’t provide protein grams, calories or verified nutrition per serving. I can search by dish name instead."
+
 
 def explain(plan, memory, cart):
     places = memory.get("places", [])
@@ -19,8 +21,8 @@ def explain(plan, memory, cart):
     if any(i < 0 or i >= len(rows) for i in indices):
         return "Which number on the current list do you mean?"
     attr = plan.attribute
-    if attr == "nutrition":
-        return "The menus don’t include measured nutrition per serving. Would you like ingredient-based suggestions?"
+    if attr in {"nutrition", "protein"}:
+        return UNKNOWN_NUTRITION
     if not indices and plan.intent != "compare" and "focus" in memory:
         indices = [memory["focus"]]
     if not indices:
@@ -43,8 +45,6 @@ def explain(plan, memory, cart):
             if not places
             else "These places are open and have dishes matching your search and profile."
         )
-    if attr == "protein":
-        lines.append("Menus don’t report protein grams per serving.")
     if attr == "allergens" and places:
         return "Allergens vary by dish. Which restaurant’s menu should I show?"
     for i in indices[:5]:

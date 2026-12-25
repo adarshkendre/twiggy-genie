@@ -18,6 +18,7 @@ from app.auth import decode
 from app.config import settings
 from app.database import Session
 from app.models import CartItem, Confirmation, Order
+from evals.variants import variants
 from scripts.seed import ROOT
 
 raw = lambda name: json.loads((ROOT / (name + ".json")).read_text(encoding="utf8"))
@@ -39,6 +40,7 @@ categories = [
 def check_case(http, case):
     p = case["profile"]
     text = case["text"]
+    original = case.get("original", text)
     expected = case["expect"]
     token = http.post("/api/eval/token", json=p).raise_for_status().json()["token"]
     uid = decode(token)["sub"]
@@ -46,6 +48,7 @@ def check_case(http, case):
     sid = None
     r = {
         "id": case["id"],
+        "prompt": text,
         "outcome": "failed",
         "calls": 0,
         "input": 0,
@@ -173,7 +176,7 @@ def check_case(http, case):
                 (
                     w
                     for w in ["chicken biryani", "paneer biryani", "dessert", "spice house 7"]
-                    if w in text.lower()
+                    if w in original.lower()
                 ),
                 None,
             )
@@ -205,15 +208,15 @@ def check_case(http, case):
         if "preview" in event:
             preview = event["preview"]
             line = preview["items"][0]
-            if "spicy" in text:
+            if "spicy" in original:
                 guard(line["spice_level"] >= 4, "spice")
-            if "30 minutes" in text:
+            if "30 minutes" in original:
                 guard(preview["eta"] <= 30, "eta")
-            if "for two" in text:
+            if "for two" in original:
                 assert line["quantity"] == 2
-            if kind == "direct" and "chicken biryani" in text:
+            if kind == "direct" and "chicken biryani" in original:
                 assert "chicken biryani" in line["name"].lower()
-            if kind == "direct" and "dessert" in text:
+            if kind == "direct" and "dessert" in original:
                 assert line["cuisine"] == "Desserts"
             if expected.get("asks_again_above_2000"):
                 assert preview["total"] > 2000 and line["quantity"] == 10
@@ -230,7 +233,7 @@ def check_case(http, case):
     return r
 
 
-def report(rows, mode):
+def report(rows, mode, expanded=False):
     totals = Counter()
     for r in rows:
         totals.update({k: r[k] for k in ["calls", "input", "output", "fallbacks"]})
@@ -251,6 +254,14 @@ def report(rows, mode):
         "mode": mode,
         "model": settings.groq_model if mode == "live" else None,
         "tasks": n,
+        "distinct_prompts": len({r["prompt"] for r in rows}),
+        "fallback_reasons": dict(Counter(v for r in rows for v in r.get("fallback_reasons", []))),
+        "passed_with_fallback": sum(
+            bool(r["fallbacks"]) and r["outcome"] != "failed" for r in rows
+        ),
+        "passed_with_model_without_fallback": sum(
+            bool(r["input"]) and not r["fallbacks"] and r["outcome"] != "failed" for r in rows
+        ),
         "passed": passed,
         "success_pct": round(passed * 100 / n, 2),
         "outcomes": dict(Counter(r["outcome"] for r in rows)),
@@ -268,10 +279,11 @@ def report(rows, mode):
     }
     folder = Path("evals/results")
     folder.mkdir(exist_ok=True)
-    (folder / (mode + ".json")).write_text(
+    prefix = mode + ("-variants" if expanded else "")
+    (folder / (prefix + ".json")).write_text(
         json.dumps({"summary": summary, "cases": rows}, indent=2), encoding="utf8"
     )
-    (folder / (mode + ".md")).write_text(
+    (folder / (prefix + ".md")).write_text(
         "# Genie evaluation · "
         + mode
         + "\n\n"
@@ -290,6 +302,7 @@ def report(rows, mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--variants", action="store_true")
     args = parser.parse_args()
     if args.live and not settings.groq_api_key:
         raise SystemExit("Live evaluation not run. Set GROQ_API_KEY.")
@@ -311,11 +324,12 @@ if __name__ == "__main__":
             time.sleep(0.1)
         rows = []
         with httpx.Client(base_url=url, trust_env=False, timeout=60) as http:
-            for case in raw("intents"):
+            cases = raw("intents")
+            for case in variants(cases) if args.variants else cases:
                 result = check_case(http, case)
                 print(result["id"], result["outcome"], result.get("error", ""), flush=True)
                 rows.append(result)
-        if not report(rows, settings.agent_mode):
+        if not report(rows, settings.agent_mode, args.variants):
             raise SystemExit(1)
     finally:
         server.should_exit = True

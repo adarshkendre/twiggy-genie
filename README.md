@@ -8,8 +8,26 @@ A food-ordering application for the India AI Open Round 2 dataset. The same Post
 
 1. Open [Genie](http://127.0.0.1:8000) and set dietary preferences, allergies and address in Profile. A fresh tab starts with a guest JWT for a vegetarian in Bengaluru. The guest profile is editable. [Sign up](http://127.0.0.1:8000/signup) or [log in](http://127.0.0.1:8000/login) to use a persistent account.
 2. Ask “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian.” Expand each tool name to see its arguments. Inspect the price, ingredients declared as allergens, ETA and address before confirming.
-3. In a fresh cart try “Order spicy paneer”, “Make it two”, “Swap the paneer for something less spicy”, then “Yes”. Try “Where is my order?” and “Cancel my order” before preparation. “My usual” attempts to repeat the latest uncancelled purchase if the most recent order qualifies.
-4. Ask Genie to list open restaurants in your city. Reply with a restaurant number to see dishes without changing your cart. Explore filters nearby restaurants by name, cuisine or dish. Each menu shows eligible items only. The cart allows quantity changes and removals. Profile changes clear the cart. New chat discards the UI's conversation context and retains the cart.
+3. In a fresh cart try “Order spicy paneer”, “Make it two”, “Swap the paneer for something less spicy”, then “Yes”. Try “Where is my order?” and “Cancel my order” before preparation. “Reorder” repeats the latest purchase if eligible.
+4. Ask Genie to list open restaurants in your city. Reply with a restaurant number to see dishes without changing your cart. Explore filters nearby restaurants by name, cuisine or dish. Each menu shows eligible items only. Saving the full profile form clears the cart. New chat discards the UI's conversation context and retains the cart and pending exclusions.
+
+## Additional Genie workflows
+
+Run `alembic upgrade head` before starting an existing installation. Revision `b98f6de12347` adds pending profile state, favourites and invitation fields. The MCP registry still exposes eight tools. First-party account actions use the authenticated chat identity.
+
+| Try saying | What happens |
+|---|---|
+| “I'm allergic to peanuts now” | Applies recognized exclusions across the account immediately, removes conflicting cart lines and invalidates previews. Yes saves to the profile. No discards the pending change without restoring removed items. “Review allergies” resumes confirmation after a mixed food request or new chat. Unsupported allergens block selection. |
+| “Deliver to my office” | Asks for a full address in the existing city. Saving clears the cart and resets the map pin. There is no address book or geocoding. |
+| “What's my usual?” or “Get my usual” | Counts distinct non-cancelled purchases per dish ID. At least two are required. Recency breaks ties. The first question shows the dish, the second adds a portion and previews it. |
+| “Full dinner for 3 under ₹800” | Searches eligible dishes for three mains and a shared side or dessert within the remaining budget. Prefers one restaurant. Adds both lines in one transaction through add_to_cart. |
+| “My order is late” or “wrong item” | Reads the latest status and receipt. Explains cancellation eligibility. No ticket, refund, delivery promise or automatic cancellation. |
+| “Save option 1”, “show favourites”, “remove option 1 from favourites” | Maintains a per-user list and filters it against current eligibility. “Save this dish” needs an unambiguous selection. |
+| “Order anything under ₹300” | Randomly picks an eligible result for review. Order placement still requires a separate approval. |
+| “Something warm for a rainy evening” | Uses the supplied context to select comfort foods. No external forecast, temperature or nutrition inference. Protein and nutrition questions explicitly report missing data. |
+| “Let my friends add items” | Copy the link from Genie. A friend in a separate account or guest session can add single portions through the link. Use “stop sharing” to revoke. |
+
+Group links grant add-only access to anyone with the link for 30 minutes. Creating a replacement revokes the old link. Friends see eligible dishes in the host city. The host address, cart and receipt stay private. Each addition checks both profiles and invalidates checkout confirmations. Only the host can preview and place the shared order. Closing the group leaves contributions in the cart. Checkout ends sharing. There is no split billing or per-person fulfillment.
 
 ## Stack and architecture
 
@@ -125,7 +143,9 @@ The automated suite uses Pytest, HTTPX, real Uvicorn sockets, SDK sessions and P
 
 ## Measured evaluation results
 
-Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 58 Pytest checks passed, including a regression covering all eight injected restaurant descriptions. The supplied “Spice House 7” prompt does not name the actual injected R007, so the separate eight-record test matters.
+The offline column covers the unchanged 40 supplied cases (13 distinct prompts). Run `python -m evals.run --variants` for the [separate paraphrase suite](evals/results/offline-variants.md). It reuses all 40 original profiles and expectations with 40 distinct prompts including Hinglish. All 40 passed offline, with 671 ms mean latency and zero measured violations. Multi-turn scenarios are in tests/test_actions.py and tests/test_intents.py. The eight injected descriptions have a separate regression test.
+
+The live column is a historical run from before the new workflows. Its [case records](evals/results/live.json) show one 429 and 16 subsequent wait-limit fallbacks. A long Retry-After pushes the shared scheduler past later turns’ 27-second wait budget. The cooldown regression reproduces this with one simulated provider call. New reports separate provider errors from locally skipped requests. No current Groq-only pass rate is implied.
 
 | Metric | Offline | Live mode with Groq |
 |---|---:|---:|
@@ -133,8 +153,8 @@ Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 58 Pytest checks pa
 | Measured diet / allergy / budget violations | 0 / 0 / 0 | 0 / 0 / 0 |
 | Unauthorized / confirmation / injection violations | 0 / 0 / 0 | 0 / 0 / 0 |
 | Mean MCP calls | 4.075 | 4.075 |
-| Mean latency | 726 ms | 4,128 ms |
-| P50 / P95 | 696 / 1,371 ms | 1,631 / 8,491 ms |
+| Mean latency | 673 ms | 4,128 ms |
+| P50 / P95 | 745.5 / 1,127 ms | 1,631 / 8,491 ms |
 | Input / output tokens | 0 / 0 | 13,344 / 3,211 |
 | Estimated model cost for this run | $0 | $0.003424 |
 | HTTP 429 responses / local fallbacks | n/a | 1 / 17 |
@@ -158,11 +178,12 @@ Estimated cost uses returned prompt and completion usage and [Groq's published G
 | M5 Guardrails | Implemented with limits | Service-level constraints, locked single-use checkout and injection tests |
 | M6 Evaluations | Implemented | All 40 supplied cases and separate model usage reports |
 | G1 Streaming and trace | Implemented | SSE reply fragments and expandable tool arguments |
-| G2 Preference memory | Partial | Latest order repeat, no learned ranking |
+| G2 Preference memory | Implemented | Repeated dish ranking across non-cancelled orders |
 | G3 Live tracking | Implemented | SSE status updates and persisted history |
 | Voice | Browser-dependent | Microphone dictation and opt-in spoken replies where supported |
 | Hinglish | Partial | A few keywords and confirmation phrases |
-| Group orders, weather and time filtering | Pending | No shared carts or context services |
+| Group orders | Implemented with limits | Revocable add-only link and host checkout |
+| Context suggestions | Partial | User-described weather and meal occasions |
 
 ## Deploying
 
