@@ -49,7 +49,7 @@ The app is at [http://127.0.0.1:8000](http://127.0.0.1:8000). [OpenAPI documenta
 
 **Model configuration.** Use AGENT_MODE=live with GROQ_API_KEY and GROQ_MODEL. The tested model is `openai/gpt-oss-20b`. Live interpretation sends Groq the current message, list and cart counts, active position, prior filter names and the intent schema. API usage may incur charges. Offline mode runs the same graph, SDK transport, database, rules and UI using local parsing only. The server reads configuration at startup. Restart after edits. See [.env.example](.env.example) for token duration, confirmation TTL, simulator timing, MCP URL and costing options.
 
-**Conversation handling.** Groq proposes an intent, requested attributes, numbered references and optional search constraints. Python resolves references against the current session, prices group orders as multiple portions of the same dish and produces answers using MCP results. Ask for nearby restaurants, compare two, ask when one closes and then browse its dishes. You can also compare prices, ask why a dish was suggested, refine a budget or look up your last order. Meal occasions influence ranking. Protein suggestions rely on dish names because the catalogue lacks nutrition measurements. Restaurant comparisons use the dishes returned by search, which can be a subset of the menu.
+**Conversation handling.** Short greetings, thanks, acknowledgements and farewells have direct replies. Groq distinguishes broader social and unrelated messages from food requests and understands mixed turns such as “Thanks, suggest a dosa under ₹350.” A social turn preserves the displayed choices and clears any pending checkout approval. Groq proposes an intent, requested attributes, numbered references and optional search constraints. Python resolves references against the current session, prices group orders as multiple portions of the same dish and produces answers using MCP results. Ask for nearby restaurants, compare two, ask when one closes and then browse its dishes. You can also compare prices, ask why a dish was suggested, refine a budget or look up your last order. Meal occasions influence ranking. Protein suggestions rely on dish names because the catalogue lacks nutrition measurements. Restaurant comparisons use the dishes returned by search, which can be a subset of the menu.
 
 For local development, a nonempty GROQ_API_KEY in .env overrides a machine-wide key. In production the process environment takes precedence. Set AGENT_MODE to `live` or `offline` and restart the server after editing .env. HTTP 429 means Groq has rate-limited requests. HTTP 401 means Groq rejected the credentials.
 
@@ -125,7 +125,7 @@ The automated suite uses Pytest, HTTPX, real Uvicorn sockets, SDK sessions and P
 
 ## Measured evaluation results
 
-Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 54 Pytest checks passed, including a regression covering all eight injected restaurant descriptions. The supplied “Spice House 7” prompt does not name the actual injected R007, so the separate eight-record test matters.
+Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 58 Pytest checks passed, including a regression covering all eight injected restaurant descriptions. The supplied “Spice House 7” prompt does not name the actual injected R007, so the separate eight-record test matters.
 
 | Metric | Offline | Live mode with Groq |
 |---|---:|---:|
@@ -133,13 +133,13 @@ Measured locally with Python 3.12.7 and PostgreSQL 16.2. All 54 Pytest checks pa
 | Measured diet / allergy / budget violations | 0 / 0 / 0 | 0 / 0 / 0 |
 | Unauthorized / confirmation / injection violations | 0 / 0 / 0 | 0 / 0 / 0 |
 | Mean MCP calls | 4.075 | 4.075 |
-| Mean latency | 726 ms | 6,826 ms |
-| P50 / P95 | 696 / 1,371 ms | 7,713.5 / 8,885 ms |
-| Input / output tokens | 0 / 0 | 20,684 / 5,565 |
-| Estimated model cost for this run | $0 | $0.005520 |
-| HTTP 429 responses / local fallbacks | n/a | 0 / 0 |
+| Mean latency | 726 ms | 4,128 ms |
+| P50 / P95 | 696 / 1,371 ms | 1,631 / 8,491 ms |
+| Input / output tokens | 0 / 0 | 13,344 / 3,211 |
+| Estimated model cost for this run | $0 | $0.003424 |
+| HTTP 429 responses / local fallbacks | n/a | 1 / 17 |
 
-Both runs recorded 17 direct checkouts, 11 refusals or alternative offers, 6 clarifications, 5 explicitly accepted replacements and 1 unavailable request. Groq interpreted 35 cases. Five quantity edits without a selected item triggered a clarification in code (11, 18, 25, 32 and 39). The 40 rows contain repeated prompts with different profiles. The conversation tests in tests/test_intents.py separately exercise follow-ups with mocked model decisions and real MCP calls. The live evaluator exits with a nonzero status if any case falls back to local rules. See [offline JSON](evals/results/offline.json) and [live JSON](evals/results/live.json) for each case.
+Both runs recorded 17 direct checkouts, 11 refusals or alternative offers, 6 clarifications, 5 explicitly accepted replacements and 1 unavailable request. Groq interpreted 18 cases. The provider reported its daily request quota was exhausted at case 21. Local rules handled 17 cases, so the live command returned a nonzero status despite passing the application checks. Five quantity edits without a selected item triggered a clarification in code (11, 18, 25, 32 and 39). The 40 rows contain repeated prompts with different profiles. The conversation tests in tests/test_intents.py separately exercise follow-ups with mocked model decisions and real MCP calls. The live evaluator exits with a nonzero status if any case falls back to local rules. See [offline JSON](evals/results/offline.json) and [live JSON](evals/results/live.json) for each case.
 
 Latency includes time waiting for Groq. Each server process spaces model request starts by eight seconds by default. Adjust `GROQ_MIN_INTERVAL_SECONDS` for your quota. Multiple workers sharing a key have independent schedules. Genie respects Groq's Retry-After header within the turn deadline.
 

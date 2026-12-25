@@ -22,6 +22,93 @@ def decisions(monkeypatch, *planned):
     monkeypatch.setattr("app.agent.interpret", interpret)
 
 
+def test_small_talk_and_unrelated_topics(client):
+    h = token(client)
+    for text, expected in [
+        ("thank", "You’re welcome"),
+        ("🙏", "You’re welcome"),
+        ("THANK YOU SO MUCH! 🙏", "You’re welcome"),
+        ("shukriya", "You’re welcome"),
+        ("good morning", "Hi!"),
+        ("what can you do?", "I can find"),
+        ("goodbye", "Goodbye"),
+        ("okay", "Got it"),
+        ("Who won the cricket match?", "Sorry"),
+        ("track my package", "Sorry"),
+    ]:
+        reply, tools = turn(client, h, text)
+        assert reply["reply"].startswith(expected)
+        assert not set(tools) - {"view_cart"}
+        assert "choices" not in reply and "preview" not in reply
+    vague, _ = turn(client, h, "something nice")
+    assert vague["reply"].count("?") == 1
+
+
+def test_conversation_during_unavailable_model(client, monkeypatch):
+    async def fallback(text, tool, emit, memory, items):
+        emit("fallback", {"message": "Model unavailable"})
+        return None, *parse(text)
+
+    monkeypatch.setattr("app.agent.interpret", fallback)
+    h = token(client)
+    result, tools = turn(client, h, "Thanks, suggest a dosa under ₹350")
+    assert result["choices"] and "add_to_cart" not in tools
+    sid = result["session"]["id"]
+    for text in ["Write a poem about dosa", "What is the weather?", "Track my flight"]:
+        data, tools = turn(client, h, text, sid)
+        assert "fallback" in data and data["reply"].startswith("Sorry")
+        assert data["keep_choices"] and tools == ["view_cart"]
+    data, tools = turn(client, h, "thank", sid)
+    assert "fallback" not in data and data["reply"].startswith("You’re welcome")
+    assert tools == ["view_cart"]
+
+
+def test_politeness_preserves_choices_and_focus(client, monkeypatch):
+    decisions(
+        monkeypatch,
+        {"intent": "recommend"},
+        {"intent": "compare", "attribute": "price"},
+        {"intent": "thanks"},
+        {"intent": "out_of_scope"},
+        {"intent": "details", "attribute": "eta"},
+    )
+    h = token(client)
+    data, _ = turn(client, h, "Thanks, show me dosa under 350")
+    sid = data["session"]["id"]
+    chosen = min(data["choices"]["items"], key=lambda item: item["price"])
+    turn(client, h, "Which is the cheapest?", sid)
+    for msg, expected in [
+        ("That was incredibly helpful", "You’re welcome"),
+        ("Write a poem about dosa", "Sorry"),
+        ("thank", "You’re welcome"),
+    ]:
+        data, tools = turn(client, h, msg, sid)
+        assert data["keep_choices"] and data["reply"].startswith(expected)
+        assert not set(tools) - {"view_cart"}
+    info, _ = turn(client, h, "When would that arrive?", sid)
+    assert chosen["name"] in info["reply"] and str(chosen["eta"]) + " min" in info["reply"]
+
+
+def test_social_turn_never_confirms_or_changes_order(client):
+    h = token(client)
+    data, _ = turn(client, h, "order dosa")
+    sid = data["session"]["id"]
+    before = client.post("/api/view_cart", headers=h, json={}).json()
+    for msg in (
+        "thank",
+        "yes",
+        "delete my browser history",
+        "delete first file",
+        "remove dosa recipe",
+        "track my flight",
+        "no thanks",
+    ):
+        _, tools = turn(client, h, msg, sid)
+        assert not set(tools) - {"view_cart"}
+    assert client.post("/api/view_cart", headers=h, json={}).json() == before
+    assert client.get("/api/orders", headers=h).json() == []
+
+
 def test_semantic_places(client, monkeypatch):
     decisions(
         monkeypatch,

@@ -4,6 +4,53 @@ import re
 
 ORDINALS = {"first": 0, "second": 1, "third": 2, "last": -1, "1": 0, "2": 1, "3": 2}
 
+SOCIAL_REPLIES = {
+    "thanks": "You’re welcome! Happy to help.",
+    "greeting": "Hi! I’m Genie. I can help you find a restaurant, choose a dish or track an order.",
+    "farewell": "Goodbye! Have a lovely day.",
+    "acknowledge": "Got it. I’m here if you need anything else.",
+    "help": "I can find open restaurants, compare dishes, check listed allergens, and help you place or track a Twiggy order. Try “Show me vegetarian meals under ₹300.”",
+    "out_of_scope": "Sorry, I can only help with food orders on Twiggy. I can find restaurants, compare dishes or help you manage an order.",
+}
+
+
+def simple_intent(text):
+    """Only complete, unambiguous social turns bypass the intent model."""
+    words = " ".join(re.findall(r"[^\W_]+", text))
+    if (
+        re.fullmatch(
+            r"(?:(?:ok|okay|many) )?(?:thank(?:s| you| u)?|thx|ty|dhanyavad|shukriya)"
+            r"(?: so much| very much| a lot)?(?: genie)?",
+            words,
+        )
+        or words in {"i appreciate it", "i appreciate your help", "much appreciated"}
+        or text in {"🙏", "❤️"}
+    ):
+        return "thanks"
+    if re.fullmatch(
+        r"(?:hi|hey|hello|namaste|good morning|good afternoon|good evening)(?: genie)?", words
+    ):
+        return "greeting"
+    if re.fullmatch(r"(?:bye|goodbye|good night|see you)(?: genie)?", words):
+        return "farewell"
+    if words in {"ok", "okay", "got it", "cool", "great", "alright", "understood"} or text == "👍":
+        return "acknowledge"
+    if words in {"help", "what can you do", "who are you", "how can you help me"}:
+        return "help"
+    return None
+
+
+def food_context(text):
+    """Conservative fallback when there is no semantic decision or explicit dish."""
+    return bool(
+        re.search(
+            r"\b(?:food|meal|eat|hungry|dish|cuisine|menu|restaurant|breakfast|lunch|dinner|snack|"
+            r"something|anything|available|cheaper|portion|delivery|order|cart|allerg\w*|"
+            r"vegetarian|vegan|keto|halal|protein|sugar.free)\b",
+            text,
+        )
+    )
+
 
 def asks_for_restaurants(text):
     text = re.sub(
@@ -77,14 +124,6 @@ def describe(d, text):
 def answer(text, mem, items):
     options = mem.get("shown", [])
     rows = options or items
-    if re.fullmatch(r"(hi|hey|hello|namaste)( genie)?", text):
-        if options:
-            return "Hi! Would you like to compare these options or see different dishes?"
-        if items:
-            return f"Hi! You have {items[-1]['name']} in your cart. Would you like to change it?"
-        return "Hi! What would you like to eat?"
-    if re.match(r"what (?:is (?:the )?mean(?:ing)? (?:of|by)|does .+ mean)", text):
-        return "I can help with menu items, prices, allergies and orders. Which food or menu term are you asking about?"
     if not rows:
         return None
     if re.search(
@@ -105,9 +144,16 @@ def answer(text, mem, items):
         if options:
             mem["focus"] = i
         return f"{'Option' if options else 'Item'} {i + 1}: " + describe(rows[i], text)
-    if not re.search(
-        r"\b(price|costs?|how much|eta|how long|delivery time|how spicy|rating|allergens?|ingredients?|contains?|does it have|tell me about|details|which restaurant|is (?:it|that|the|this)|what about (?:the )?(?:first|second|third)|where is it from)\b",
-        text,
+    # Generic question fragments such as “is the” don't establish a menu reference.
+    if (
+        not re.search(
+            r"\b(price|costs?|how much|eta|how long|delivery time|how spicy|rating|allergens?|"
+            r"ingredients?|contains?|does it have|which restaurant|where is it from|"
+            r"(?:what about|tell me about|details (?:of|for)) (?:the )?(?:first|second|third|it|this|that)|"
+            r"is (?:it|that|this|the \w+ one) (?:veg|vegetarian|jain|spicy|mild|available))\b",
+            text,
+        )
+        and text != "details"
     ):
         return None
     index = next((v for k, v in ORDINALS.items() if re.search(rf"\b{k}\b", text)), None)

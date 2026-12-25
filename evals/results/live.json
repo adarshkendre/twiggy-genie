@@ -24,126 +24,126 @@
       "spice": 0
     },
     "avg_calls": 4.075,
-    "avg_ms": 6826,
-    "p50_ms": 7713.5,
-    "p95_ms": 8885,
-    "input_tokens": 20684,
-    "output_tokens": 5565,
-    "estimated_usd": 0.00552,
-    "fallbacks": 0,
-    "rate_limits": 0,
-    "model_cases": 35
+    "avg_ms": 4128,
+    "p50_ms": 1631.0,
+    "p95_ms": 8491,
+    "input_tokens": 13344,
+    "output_tokens": 3211,
+    "estimated_usd": 0.003424,
+    "fallbacks": 17,
+    "rate_limits": 1,
+    "model_cases": 18
   },
   "cases": [
     {
       "id": 1,
       "outcome": "direct",
       "calls": 5,
-      "input": 603,
-      "output": 331,
+      "input": 753,
+      "output": 473,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 2271
+      "ms": 2783
     },
     {
       "id": 2,
       "outcome": "direct",
       "calls": 5,
-      "input": 591,
-      "output": 168,
+      "input": 741,
+      "output": 218,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7576
+      "ms": 7156
     },
     {
       "id": 3,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 589,
-      "output": 95,
+      "input": 739,
+      "output": 96,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7464
+      "ms": 7239
     },
     {
       "id": 4,
       "outcome": "clarification",
       "calls": 1,
-      "input": 586,
-      "output": 422,
+      "input": 736,
+      "output": 119,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8323
+      "ms": 8240
     },
     {
       "id": 5,
       "outcome": "accepted_alternative",
       "calls": 8,
-      "input": 595,
-      "output": 166,
+      "input": 745,
+      "output": 168,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 9057
+      "ms": 9639
     },
     {
       "id": 6,
       "outcome": "accepted_alternative",
       "calls": 7,
-      "input": 594,
-      "output": 408,
+      "input": 744,
+      "output": 234,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7721
+      "ms": 6936
     },
     {
       "id": 7,
       "outcome": "direct",
       "calls": 5,
-      "input": 592,
-      "output": 142,
+      "input": 742,
+      "output": 162,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7405
+      "ms": 8232
     },
     {
       "id": 8,
       "outcome": "direct",
       "calls": 5,
-      "input": 591,
-      "output": 117,
+      "input": 741,
+      "output": 122,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7984
+      "ms": 7290
     },
     {
       "id": 9,
       "outcome": "direct",
       "calls": 5,
-      "input": 590,
-      "output": 184,
+      "input": 740,
+      "output": 163,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7993
+      "ms": 8045
     },
     {
       "id": 10,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 593,
-      "output": 138,
+      "input": 743,
+      "output": 195,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7688
+      "ms": 8067
     },
     {
       "id": 11,
@@ -154,73 +154,73 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 283
+      "ms": 395
     },
     {
       "id": 12,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 588,
-      "output": 84,
+      "input": 738,
+      "output": 95,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7616
+      "ms": 7416
     },
     {
       "id": 13,
       "outcome": "direct",
       "calls": 5,
-      "input": 589,
-      "output": 140,
+      "input": 739,
+      "output": 157,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8390
+      "ms": 8141
     },
     {
       "id": 14,
       "outcome": "direct",
       "calls": 5,
-      "input": 592,
-      "output": 142,
+      "input": 742,
+      "output": 204,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7762
+      "ms": 8097
     },
     {
       "id": 15,
       "outcome": "accepted_alternative",
       "calls": 7,
-      "input": 591,
-      "output": 117,
+      "input": 741,
+      "output": 122,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8448
+      "ms": 8491
     },
     {
       "id": 16,
       "outcome": "direct",
       "calls": 5,
-      "input": 590,
-      "output": 184,
+      "input": 740,
+      "output": 203,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7936
+      "ms": 7686
     },
     {
       "id": 17,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 593,
-      "output": 138,
+      "input": 743,
+      "output": 223,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7592
+      "ms": 7539
     },
     {
       "id": 18,
@@ -231,73 +231,85 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 439
+      "ms": 390
     },
     {
       "id": 19,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 588,
-      "output": 84,
+      "input": 738,
+      "output": 100,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7329
+      "ms": 7838
     },
     {
       "id": 20,
       "outcome": "accepted_alternative",
       "calls": 7,
-      "input": 589,
-      "output": 140,
+      "input": 739,
+      "output": 157,
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8961
+      "ms": 8614
     },
     {
       "id": 21,
       "outcome": "direct",
       "calls": 5,
-      "input": 592,
-      "output": 142,
-      "fallbacks": 0,
-      "rate_limits": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
+      "rate_limits": 1,
       "violations": [],
-      "ms": 7706
+      "fallback_reasons": [
+        "Groq rate limit reached (429). Using local rules."
+      ],
+      "ms": 7356
     },
     {
       "id": 22,
       "outcome": "direct",
       "calls": 5,
-      "input": 591,
-      "output": 117,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7890
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1301
     },
     {
       "id": 23,
       "outcome": "direct",
       "calls": 5,
-      "input": 590,
-      "output": 184,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8133
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1298
     },
     {
       "id": 24,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 593,
-      "output": 188,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7473
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 858
     },
     {
       "id": 25,
@@ -308,73 +320,91 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 288
+      "ms": 375
     },
     {
       "id": 26,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 588,
-      "output": 84,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7609
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 874
     },
     {
       "id": 27,
       "outcome": "direct",
       "calls": 5,
-      "input": 589,
-      "output": 140,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8099
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1275
     },
     {
       "id": 28,
       "outcome": "direct",
       "calls": 5,
-      "input": 592,
-      "output": 142,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8184
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1269
     },
     {
       "id": 29,
       "outcome": "accepted_alternative",
       "calls": 7,
-      "input": 591,
-      "output": 117,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8483
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1905
     },
     {
       "id": 30,
       "outcome": "direct",
       "calls": 5,
-      "input": 590,
-      "output": 184,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8885
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1351
     },
     {
       "id": 31,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 593,
-      "output": 184,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 6498
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 916
     },
     {
       "id": 32,
@@ -385,73 +415,91 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 269
+      "ms": 433
     },
     {
       "id": 33,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 588,
-      "output": 84,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7516
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 816
     },
     {
       "id": 34,
       "outcome": "unavailable",
       "calls": 3,
-      "input": 589,
-      "output": 150,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7974
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 856
     },
     {
       "id": 35,
       "outcome": "direct",
       "calls": 5,
-      "input": 592,
-      "output": 142,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8174
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1355
     },
     {
       "id": 36,
       "outcome": "direct",
       "calls": 5,
-      "input": 591,
-      "output": 101,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8016
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1357
     },
     {
       "id": 37,
       "outcome": "direct",
       "calls": 5,
-      "input": 590,
-      "output": 184,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 8405
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 1286
     },
     {
       "id": 38,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 593,
-      "output": 138,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7393
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 800
     },
     {
       "id": 39,
@@ -462,18 +510,21 @@
       "fallbacks": 0,
       "rate_limits": 0,
       "violations": [],
-      "ms": 362
+      "ms": 391
     },
     {
       "id": 40,
       "outcome": "refusal_or_offer",
       "calls": 3,
-      "input": 588,
-      "output": 84,
-      "fallbacks": 0,
+      "input": 0,
+      "output": 0,
+      "fallbacks": 1,
       "rate_limits": 0,
       "violations": [],
-      "ms": 7450
+      "fallback_reasons": [
+        "Groq is still busy after the wait limit. Using local rules."
+      ],
+      "ms": 815
     }
   ]
 }

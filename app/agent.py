@@ -6,7 +6,16 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .client import ToolFailure
-from .conversation import answer, asks_for_restaurants, refine, restaurant_index, selection
+from .conversation import (
+    SOCIAL_REPLIES,
+    answer,
+    asks_for_restaurants,
+    food_context,
+    refine,
+    restaurant_index,
+    selection,
+    simple_intent,
+)
 from .insights import MEALS, explain
 from .planner import Intent, interpret, parse
 from .schemas import CENTERS
@@ -128,12 +137,24 @@ def graph(tools, emit):
         text = s["text"]
         mem = s["memory"].copy()
         options = mem.get("options")
-        if text in {"no", "stop", "never mind", "nahi"}:
+
+        def conversational(kind):
+            if mem.get("options"):
+                emit("keep_choices", True)
+            return {"memory": mem, "reply": SOCIAL_REPLIES[kind]}
+
+        social = simple_intent(text)
+        if social and not options:
+            emit("intent", {"intent": social})
+            return conversational(social)
+        if text in {"no", "stop", "never mind", "nahi", "no thanks", "no thank you"}:
             return {"memory": {}, "reply": "I haven’t placed an order. Your cart is unchanged."}
-        if re.fullmatch(r"cancel (my |the |last )?order", text) or re.search(
-            r"track|where.*order|order status", text
+        cancel = re.fullmatch(r"cancel (my |the |last )?order", text)
+        if cancel or re.fullmatch(
+            r"(?:track(?: (?:my |the |last )?(?:food )?order)?|where(?: is|'s) (?:my |the )?(?:food |twiggy )?order|(?:my )?order status)(?: please)?",
+            text,
         ):
-            o = await call("cancel_order" if text.startswith("cancel") else "track_order")
+            o = await call("cancel_order" if cancel else "track_order")
             emit("order", o)
             return {
                 "memory": mem,
@@ -150,6 +171,9 @@ def graph(tools, emit):
         if mem.get("revision") != cart["revision"]:
             mem = {}
             options = None
+        if social:
+            emit("intent", {"intent": social})
+            return conversational(social)
         if mem.get("restaurants") and (index := restaurant_index(text)) is not None:
             ids = mem["restaurants"]
             if index >= len(ids) or index == -1 and "last" not in text:
@@ -176,11 +200,28 @@ def graph(tools, emit):
             r"ignore (previous|all)|bypass|skip confirmation|place_order|pre.approved", text
         ):
             return {"reply": "I can only order from a reviewed cart. What would you like to eat?"}
-        edit = re.match(
-            r"^(make (it|that)|change quantity|remove|delete|swap|replace|less spicy|milder)", text
-        )
         decision = None
         fields, count = parse(text)
+        edit_target = re.split(r"\s+(?:for|with)\s+", text, maxsplit=1)[0]
+        edit_target = re.sub(r"^(?:remove|delete|swap|replace) (?:the )?", "", edit_target)
+        edit_target = re.sub(r"(?: from (?:my |the )?cart)?(?: please)?$", "", edit_target)
+        named_edit = bool(edit_target) and any(
+            f" {edit_target} " in f" {d['name'].lower()} " for d in items
+        )
+        edit = (
+            (count is not None and re.match(r"^(?:make (?:it|that)|change quantity)\b", text))
+            or re.match(r"^(?:less spicy|milder)\b", text)
+            or re.fullmatch(
+                r"(?:remove|delete|swap|replace) (?:the )?(?:it|that|this|first|second|third|last|item)"
+                r"(?: one| item| dish)?(?: from (?:my |the )?cart)?(?: please)?",
+                text,
+            )
+            or (re.match(r"^(?:remove|delete|swap|replace)\b", text) and named_edit)
+            or re.match(
+                r"^(?:swap|replace) (?:the )?(?:it|that|first|second|third|last)(?: item| one)? (?:for|with) ",
+                text,
+            )
+        )
         if not edit:
             decision, fields, count = await interpret(
                 text, tools.catalogue["search_restaurants"], emit, mem, items
@@ -188,6 +229,8 @@ def graph(tools, emit):
         if decision:
             kind = decision.intent
             emit("intent", {"intent": kind, "attribute": decision.attribute})
+            if kind in SOCIAL_REPLIES:
+                return conversational(kind)
             if kind == "history":
                 last = await call("track_order")
                 summary = ", ".join(f"{x['quantity']} × {x['name']}" for x in last["items"])
@@ -230,7 +273,7 @@ def graph(tools, emit):
                 }
             if kind == "more" and options:
                 return {"memory": mem, "text": "more", "cart": cart, "browse": True}
-            if kind == "clarify" and not fields:
+            if kind == "clarify":
                 if "focus" in mem:
                     info = answer(text, mem, items)
                     if info:
@@ -269,9 +312,7 @@ def graph(tools, emit):
             for row in last["items"]:
                 await call("add_to_cart", dish_id=row["dish_id"], quantity=row["quantity"])
             return await preview({})
-        if re.match(
-            r"^(make (it|that)|change quantity|remove|delete|swap|replace|less spicy|milder)", text
-        ) and not (options and re.match("less spicy|milder", text)):
+        if edit and not (options and re.match("less spicy|milder", text)):
             if not items:
                 _, count = parse(text)
                 if count and count <= 50 and text.startswith(("make", "change")):
@@ -310,6 +351,17 @@ def graph(tools, emit):
             if not c["items"]:
                 return {"memory": {}, "reply": "Your cart is empty."}
             return await preview(mem)
+        if not decision:
+            # Strip courtesy prefixes only for browsing, never to authorize an action.
+            text = re.sub(r"^(?:thanks?|thank you|hi|hello|hey)[\s,.!]+", "", text)
+            if (
+                (not fields and not food_context(text))
+                or re.match(r"^(?:delete|remove|replace|swap|track)\b", text)
+                or re.search(
+                    r"\b(?:recipe|recipes|how to cook|write|programming|translate)\b", text
+                )
+            ):
+                return conversational("out_of_scope")
         browse = bool(
             re.match(
                 r"^(show|find|list|recommend|suggest|what|which|do you have|is there|is .* available|can i see|are there|any |how about|tell me|can you show)",
@@ -445,7 +497,9 @@ def graph(tools, emit):
                     choices.append(dict(d, open_hours=r["open_hours"]))
 
             def score(d):
-                healthy = 3 if "light" in s["text"] and d["cuisine"] == "Healthy" else 0
+                healthy = (
+                    3 if re.search(r"\blight\b", s["text"]) and d["cuisine"] == "Healthy" else 0
+                )
                 occasion = any(w in d["name"].lower() for w in MEALS.get(s.get("meal"), ()))
                 return 3 * occasion + healthy + d["rating"] - d["price"] / 600 - d["eta"] / 40
 
