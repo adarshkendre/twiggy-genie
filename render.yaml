@@ -21,7 +21,7 @@ services:
         value: production
       - key: AGENT_MODE
         value: live
-      - key: GROQ_API_KEY
+      - key: XKIRO_API_KEY
         sync: false
-      - key: GROQ_MODEL
-        value: openai/gpt-oss-20b
+      - key: XKIRO_MODEL
+        value: qwen/qwen3.8-max:free

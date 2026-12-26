@@ -241,8 +241,6 @@ def report(rows, mode, expanded=False):
     n = len(rows)
     passed = sum(r["outcome"] != "failed" for r in rows)
     pricing = (settings.input_usd_per_million, settings.output_usd_per_million)
-    if settings.groq_model == "openai/gpt-oss-20b" and pricing == (None, None):
-        pricing = (0.17, 0.36)
     cost = (
         0
         if mode == "offline"
@@ -252,7 +250,7 @@ def report(rows, mode, expanded=False):
     )
     summary = {
         "mode": mode,
-        "model": settings.groq_model if mode == "live" else None,
+        "model": settings.xkiro_model if mode == "live" else None,
         "tasks": n,
         "distinct_prompts": len({r["prompt"] for r in rows}),
         "fallback_reasons": dict(Counter(v for r in rows for v in r.get("fallback_reasons", []))),
@@ -304,8 +302,8 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--variants", action="store_true")
     args = parser.parse_args()
-    if args.live and not settings.groq_api_key:
-        raise SystemExit("Live evaluation not run. Set GROQ_API_KEY.")
+    if args.live and not settings.xkiro_api_key:
+        raise SystemExit("Live evaluation not run. Set XKIRO_API_KEY.")
     settings.agent_mode = "live" if args.live else "offline"
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))

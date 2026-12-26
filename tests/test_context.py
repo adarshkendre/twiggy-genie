@@ -4,11 +4,11 @@ from unittest.mock import AsyncMock
 
 import httpx
 from conftest import token
-from groq import RateLimitError
+from openai import RateLimitError
 from test_agent import turn
 
 from app.config import settings
-from app.pacing import GroqSchedule, retry_delay
+from app.pacing import XKiroSchedule, retry_delay
 
 
 def test_restaurant_list_and_selection(client):
@@ -62,8 +62,8 @@ def test_rate_limit_retry_and_pacing(monkeypatch):
 
     monkeypatch.setattr("app.pacing.time", SimpleNamespace(monotonic=lambda: clock[0]))
     monkeypatch.setattr("app.pacing.asyncio", SimpleNamespace(sleep=advance))
-    monkeypatch.setattr(settings, "groq_min_interval_seconds", 8)
-    scheduler = GroqSchedule()
+    monkeypatch.setattr(settings, "xkiro_min_interval_seconds", 8)
+    scheduler = XKiroSchedule()
     limit = RateLimitError(
         "limit",
         response=httpx.Response(

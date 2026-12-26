@@ -196,11 +196,11 @@ def test_provider_cooldown_explains_skipped_attempts():
     import asyncio
 
     import httpx
-    from groq import RateLimitError
+    from openai import RateLimitError
 
-    from app.pacing import GroqSchedule, QueueTimeout
+    from app.pacing import QueueTimeout, XKiroSchedule
 
-    schedule = GroqSchedule()
+    schedule = XKiroSchedule()
     calls = []
 
     async def exhausted():

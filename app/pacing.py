@@ -5,7 +5,7 @@ import time
 from email.utils import parsedate_to_datetime
 from threading import Lock
 
-from groq import RateLimitError
+from openai import RateLimitError
 
 from .config import settings
 
@@ -27,7 +27,7 @@ class QueueTimeout(TimeoutError):
     """The provider request was never sent because the schedule is full."""
 
 
-class GroqSchedule:
+class XKiroSchedule:
     def __init__(self):
         self.lock = Lock()
         self.next_start = 0.0
@@ -38,9 +38,9 @@ class GroqSchedule:
                 now = time.monotonic()
                 delay = self.next_start - now
                 if self.next_start > deadline or now > deadline:
-                    raise QueueTimeout("Groq queue exceeds this turn's wait budget")
+                    raise QueueTimeout("xKiro queue exceeds this turn's wait budget")
                 if delay <= 0:
-                    self.next_start = now + settings.groq_min_interval_seconds
+                    self.next_start = now + settings.xkiro_min_interval_seconds
                     return
             if delay > 0.5:
                 emit("waiting", {"seconds": round(delay, 1)})
@@ -62,4 +62,4 @@ class GroqSchedule:
                     raise
 
 
-schedule = GroqSchedule()
+schedule = XKiroSchedule()

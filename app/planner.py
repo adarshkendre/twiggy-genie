@@ -4,7 +4,7 @@ import json
 import re
 from typing import Literal
 
-from groq import AsyncGroq, AuthenticationError, GroqError, RateLimitError
+from openai import AsyncOpenAI, AuthenticationError, OpenAIError, RateLimitError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .config import settings
@@ -300,10 +300,12 @@ async def interpret(text, tool, emit, memory, items):
     local, n = parse(text)
     decision = None
     if settings.agent_mode == "live" and not re.search(
-        r"\b(?:bearer|password|api.key|gsk_)|eyj[a-z0-9_-]+\.", text, re.IGNORECASE
+        r"\b(?:bearer|password|api.key|gsk_|sk-|xk[_-]|xkiro[_-])|eyj[a-z0-9_-]+\.",
+        text,
+        re.IGNORECASE,
     ):
-        if not settings.groq_api_key:
-            raise RuntimeError("Groq key missing")
+        if not settings.xkiro_api_key:
+            raise RuntimeError("xKiro key missing")
         # Never send catalogue text, tool results, chats, JWTs, or saved profile fields.
         fields = {}
         for key in (
@@ -342,13 +344,16 @@ async def interpret(text, tool, emit, memory, items):
             },
         }
         try:
-            async with AsyncGroq(
-                api_key=settings.groq_api_key.get_secret_value(), timeout=10, max_retries=0
-            ) as groq:
+            async with AsyncOpenAI(
+                base_url="https://api.xkiro.com/v1",
+                api_key=settings.xkiro_api_key.get_secret_value(),
+                timeout=10,
+                max_retries=0,
+            ) as xkiro:
                 res = await schedule.complete(
-                    groq.chat.completions.create,
+                    xkiro.chat.completions.create,
                     emit,
-                    model=settings.groq_model,
+                    model=settings.xkiro_model,
                     temperature=0,
                     max_completion_tokens=500,
                     messages=[
@@ -361,9 +366,13 @@ async def interpret(text, tool, emit, memory, items):
                         {"role": "user", "content": text},
                     ],
                     tools=[{"type": "function", "function": spec}],
-                    tool_choice="required",
+                    tool_choice={"type": "function", "function": {"name": "interpret_turn"}},
                 )
-            emit("usage", {"input": res.usage.prompt_tokens, "output": res.usage.completion_tokens})
+            if res.usage:
+                emit(
+                    "usage",
+                    {"input": res.usage.prompt_tokens, "output": res.usage.completion_tokens},
+                )
             if not res.choices or not res.choices[0].message.tool_calls:
                 raise ValueError("Missing search call")
             call = res.choices[0].message.tool_calls[0].function
@@ -408,19 +417,26 @@ async def interpret(text, tool, emit, memory, items):
                     if key == "diet" and proposal[key] == "nonveg":
                         continue
                     local[key] = proposal[key]
-        except (GroqError, ValidationError, ValueError, IndexError, TypeError, TimeoutError) as exc:
+        except (
+            OpenAIError,
+            ValidationError,
+            ValueError,
+            IndexError,
+            TypeError,
+            TimeoutError,
+        ) as exc:
             if isinstance(exc, RateLimitError):
-                reason = "Groq rate limit reached (429)."
+                reason = "xKiro rate limit reached (429)."
             elif isinstance(exc, AuthenticationError):
-                reason = "Groq rejected the server API key (401)."
+                reason = "xKiro rejected the server API key (401)."
             elif isinstance(exc, QueueTimeout):
-                reason = "Groq cooldown or queue exceeds turn deadline. Request skipped."
+                reason = "xKiro cooldown or queue exceeds turn deadline. Request skipped."
             elif isinstance(exc, TimeoutError):
-                reason = "Groq is still busy after the wait limit."
-            elif isinstance(exc, GroqError):
+                reason = "xKiro is still busy after the wait limit."
+            elif isinstance(exc, OpenAIError):
                 status = getattr(exc, "status_code", None)
-                reason = f"Groq request failed ({status})." if status else "Couldn’t reach Groq."
+                reason = f"xKiro request failed ({status})." if status else "Couldn’t reach xKiro."
             else:
-                reason = "Groq returned an invalid search."
+                reason = "xKiro returned an invalid search."
             emit("fallback", {"message": reason + " Using local rules."})
     return decision, Search.model_validate(local).model_dump(exclude_defaults=True), n

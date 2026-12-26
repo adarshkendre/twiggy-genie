@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import httpx
 import jwt
 from conftest import token
-from groq import RateLimitError
+from openai import RateLimitError
 from test_agent import turn
 
 from app.auth import decode
@@ -20,15 +20,15 @@ def test_meal_occasion_is_not_a_dish():
     assert specific_query("spicy paneer dinner") == "paneer"
 
 
-def test_groq_key_precedence(monkeypatch):
-    monkeypatch.setattr("app.config.dotenv_values", lambda _: {"GROQ_API_KEY": "file-key"})
+def test_xkiro_key_precedence(monkeypatch):
+    monkeypatch.setattr("app.config.dotenv_values", lambda _: {"XKIRO_API_KEY": "file-key"})
     monkeypatch.setenv("APP_ENV", "local")
     monkeypatch.setenv("DATABASE_URL", "postgresql://localhost/test")
     monkeypatch.setenv("JWT_SECRET_KEY", "x" * 48)
-    monkeypatch.setenv("GROQ_API_KEY", "shell-key")
-    assert load_settings().groq_api_key.get_secret_value() == "file-key"
+    monkeypatch.setenv("XKIRO_API_KEY", "shell-key")
+    assert load_settings().xkiro_api_key.get_secret_value() == "file-key"
     monkeypatch.setenv("APP_ENV", "production")
-    assert load_settings().groq_api_key.get_secret_value() == "shell-key"
+    assert load_settings().xkiro_api_key.get_secret_value() == "shell-key"
 
 
 def test_expired_jwt_and_fresh_profiles(client):
@@ -72,11 +72,11 @@ def test_cart_edit_respects_new_cap(client):
     assert parse("order under ₹2,000 within 30 minutes")[0] == {"max_total": 1999, "max_eta": 30}
 
 
-def test_groq_schema_and_fallback(monkeypatch, server):
+def test_xkiro_schema_and_fallback(monkeypatch, server):
     from app.transport import mcp
-    # CI uses a fake Groq client. The proposal never gets commerce tools or raw session data.
+    # CI uses a fake xKiro client. The proposal never gets commerce tools or raw session data.
     monkeypatch.setattr(settings, "agent_mode", "live")
-    monkeypatch.setattr(settings, "groq_api_key", SimpleNamespace(get_secret_value=lambda: "test"))
+    monkeypatch.setattr(settings, "xkiro_api_key", SimpleNamespace(get_secret_value=lambda: "test"))
     fake = AsyncMock()
     fake.__aenter__.return_value = fake
     create = fake.chat.completions.create
@@ -94,7 +94,12 @@ def test_groq_schema_and_fallback(monkeypatch, server):
             )
         ],
     )
-    monkeypatch.setattr("app.planner.AsyncGroq", lambda **_kwargs: fake)
+    def client(**kwargs):
+        assert kwargs["base_url"] == "https://api.xkiro.com/v1"
+        assert kwargs["api_key"] == "test"
+        return fake
+
+    monkeypatch.setattr("app.planner.AsyncOpenAI", client)
     tool = next(t for t in asyncio.run(mcp.list_tools()) if t.name == "search_restaurants")
     events = []
     _, fields, _ = asyncio.run(
@@ -112,6 +117,7 @@ def test_groq_schema_and_fallback(monkeypatch, server):
     )
     assert "fallback" in events and fields["exclude_allergens"] == ["dairy"]
     spec = create.call_args.kwargs["tools"][0]["function"]
+    assert create.call_args.kwargs["tool_choice"]["function"]["name"] == "interpret_turn"
     assert spec["name"] == "interpret_turn"
     assert "anyOf" not in str(spec) and "confirmation_id" not in str(spec)
     messages_sent = str(create.call_args.kwargs["messages"])
