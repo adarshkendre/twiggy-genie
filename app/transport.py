@@ -80,7 +80,7 @@ TOOLS = {
     "place_order": (
         s.Approval,
         s.Placed,
-        "Submit the current confirmation_id after consent. When ask_again is true, obtain a second approval and repeat with confirm_high_value true.",
+        "Requires a registered account. Submit the current confirmation_id after consent. When ask_again is true, obtain a second approval and repeat with confirm_high_value true.",
     ),
     "track_order": (s.OrderRef, s.Receipt, "Get status by order ID, defaults to latest."),
     "cancel_order": (

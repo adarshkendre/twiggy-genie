@@ -25,6 +25,7 @@ from .models import (
     OrderItem,
     Profile,
     Restaurant,
+    User,
     now,
 )
 from .schemas import (
@@ -235,6 +236,10 @@ class Commerce:
             self.cart.restrictions = {}
         return result
 
+    def registered(self):
+        user = self.db.get(User, self.uid)
+        return bool(user and user.email and user.password_hash)
+
     def preview_order(self):
         self.cart.revision += 1
         c = self.view_cart()
@@ -250,12 +255,14 @@ class Commerce:
         self.db.flush()
         return Preview(
             **snapshot,
+            login_required=not self.registered(),
             confirmation_id=confirmation.id,
             expires_at=confirmation.expires,
             requires_second_confirmation=c.total > 2000,
         )
 
     def place_order(self, a):
+        require(self.registered(), "Log in or create an account before placing an order")
         db = self.db
         conf = db.scalar(
             select(Confirmation)

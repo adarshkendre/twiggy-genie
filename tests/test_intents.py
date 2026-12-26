@@ -22,6 +22,31 @@ def decisions(monkeypatch, *planned):
     monkeypatch.setattr("app.agent.interpret", interpret)
 
 
+def test_nearby_dish_discovery(client, monkeypatch):
+    async def unavailable(text, tool, emit, memory, items):
+        emit("fallback", {"message": "Invalid response"})
+        return None, *parse(text)
+
+    monkeypatch.setattr("app.agent.interpret", unavailable)
+    h = token(client, allergens=["peanut"], budget=350)
+    for query in ("best food near me", "show nearby dishes", "recommend good meals around me"):
+        event, calls = turn(client, h, query)
+        assert "fallback" not in event and calls == ["view_cart", "search_restaurants"]
+        items = event["choices"]["items"]
+        assert len(items) == 3 and "distance" in event["reply"]
+        assert all(
+            d["price"] <= 350 and d["veg_type"] == "veg" and "peanut" not in d["allergens"]
+            for d in items
+        )
+    more, _ = turn(client, h, "more", event["session"]["id"])
+    assert "distance" in more["reply"]
+    filtered, calls = turn(client, h, "best dosa near me under ₹350")
+    assert "fallback" in filtered and "add_to_cart" not in calls
+    assert all(
+        "dosa" in d["name"].lower() and d["price"] < 350 for d in filtered["choices"]["items"]
+    )
+
+
 def test_small_talk_and_unrelated_topics(client):
     h = token(client)
     for text, expected in [
@@ -156,7 +181,7 @@ def test_semantic_group_and_followups(client, monkeypatch):
 
 
 def test_history_does_not_reorder(client, monkeypatch):
-    h = token(client)
+    h = token(client, registered=True)
     data, _ = turn(client, h, "order dosa")
     placed, _ = turn(client, h, "yes", data["session"]["id"])
     decisions(monkeypatch, {"intent": "history"})

@@ -149,6 +149,7 @@ class Basket(Schema):
 
 
 class Preview(Basket):
+    login_required: bool
     confirmation_id: str
     expires_at: datetime
     address: str

@@ -65,7 +65,7 @@ def test_request_limits(client):
 
 
 def test_expiry_repricing_and_revalidation(client):
-    h = token(client)
+    h = token(client, registered=True)
     with Session() as db:
         c = Commerce(db, user(h), True)
         c.add_to_cart(Change(dish_id="D0001"))
@@ -91,7 +91,7 @@ def test_expiry_repricing_and_revalidation(client):
 
 
 def test_high_value(client):
-    h = token(client)
+    h = token(client, registered=True)
     client.post(
         "/api/add_to_cart", headers=h, json={"dish_id": "D0001", "quantity": 6}
     ).raise_for_status()
@@ -107,7 +107,7 @@ def test_high_value(client):
 
 
 def test_lifecycle(client):
-    h = token(client)
+    h = token(client, registered=True)
     client.post("/api/add_to_cart", headers=h, json={"dish_id": "D0001"}).raise_for_status()
     p = client.post("/api/preview_order", headers=h).json()
     oid = client.post(

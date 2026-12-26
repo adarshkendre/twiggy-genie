@@ -57,6 +57,7 @@ def health():
 
 app.include_router(auth.routes)
 app.include_router(account.routes)
+app.include_router(account.cart_routes)
 app.include_router(oauth.routes)
 app.include_router(transport.routes)
 app.include_router(chat.routes)

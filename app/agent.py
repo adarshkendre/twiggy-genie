@@ -10,10 +10,12 @@ from . import account
 from .actions import NUTRITION, PATTERNS, action, detect, profile_turn
 from .client import ToolFailure
 from .conversation import (
+    NEARBY,
     SOCIAL_REPLIES,
     answer,
     asks_for_restaurants,
     food_context,
+    local_discovery,
     refine,
     restaurant_index,
     selection,
@@ -60,8 +62,15 @@ def graph(tools, emit, uid=None):
     async def preview(memory):
         memory = {k: v for k, v in memory.items() if k in ("filters", "quantity")}
         p = await call("preview_order")
-        memory.update(approval=p.pop("confirmation_id"), revision=p["revision"])
+        approval = p.pop("confirmation_id")
         emit("preview", p)
+        if p.get("login_required"):
+            memory.update(login_required=True, revision=p["revision"])
+            return {
+                "memory": memory,
+                "reply": "Log in or create an account to continue. You’ll review your cart again before placing the order.",
+            }
+        memory.update(approval=approval, revision=p["revision"])
         return {
             "memory": memory,
             "reply": "Review the items and delivery address. Shall I place this order?",
@@ -69,6 +78,9 @@ def graph(tools, emit, uid=None):
 
     async def approve(s):
         memory = s["memory"]
+        if memory.get("login_required"):
+            emit("login_required", True)
+            return {"reply": "Please log in to continue checkout. No order has been placed."}
         if not memory.get("approval"):
             return {"reply": "Please ask for a fresh cart preview first."}
         result = await call(
@@ -229,10 +241,24 @@ def graph(tools, emit, uid=None):
                 text,
             )
         )
-        if not edit:
+        if local_discovery(text):
+            decision = Intent(intent="recommend")
+        elif not edit:
             decision, fields, count = await interpret(
                 text, tools.catalogue["search_restaurants"], emit, mem, items
             )
+            if (
+                not decision
+                and NEARBY.search(text)
+                and not asks_for_restaurants(text)
+                and (
+                    fields.get("dish_query")
+                    or fields.get("cuisine")
+                    or re.search(r"\b(food|dishes|meals?)\b", text)
+                )
+                and not re.search(r"\b(order|add|buy|recipe|write|translate|programming)\b", text)
+            ):
+                decision = Intent(intent="recommend")
         if decision:
             kind = decision.intent
             emit("intent", {"intent": kind, "attribute": decision.attribute})
@@ -479,6 +505,9 @@ def graph(tools, emit, uid=None):
             + (target["price"] * target["quantity"] if target else 0)
         )
         query = dict(f, max_price=max(0, min(f.get("max_price", available), available // n)))
+        nearby = bool(NEARBY.search(s["text"])) or (
+            s["text"] == "more" and s["memory"].get("nearby", False)
+        )
 
         async def find(params):
             result = await call("search_restaurants", **params)
@@ -504,6 +533,10 @@ def graph(tools, emit, uid=None):
                     3 if re.search(r"\blight\b", s["text"]) and d["cuisine"] == "Healthy" else 0
                 )
                 occasion = any(w in d["name"].lower() for w in MEALS.get(s.get("meal"), ()))
+                if nearby:
+                    return (
+                        d["rating"] - d["distance_km"] / 5 - d["eta"] / 80 + 3 * occasion + healthy
+                    )
                 return 3 * occasion + healthy + d["rating"] - d["price"] / 600 - d["eta"] / 40
 
             return sorted(choices, key=score, reverse=True)
@@ -544,6 +577,8 @@ def graph(tools, emit, uid=None):
                 if alternative
                 else ""
             )
+            if nearby:
+                intro += "I ranked these by rating, distance and delivery time. Distances use your delivery pin or the city centre if no pin is set. "
             if any(d["price"] * n > c["default_budget"] for d in choices[:3]):
                 intro += "Some options exceed your default budget. "
             if n > 1:
@@ -557,6 +592,7 @@ def graph(tools, emit, uid=None):
                     "revision": c["revision"],
                     "options": [arguments(d) for d in choices[:3]],
                     "shown": [dict(d, quantity=n) for d in choices[:3]],
+                    "nearby": nearby,
                     "meal": s.get("meal", ""),
                     "seen": seen + [d["id"] for d in choices[:3]],
                     "filters": f,

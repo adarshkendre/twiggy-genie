@@ -42,8 +42,24 @@ def client(server):
         yield c
 
 
-def token(client, **overrides):
+def token(client, *, registered=False, **overrides):
     p = {"city": "Bengaluru", "diet": "veg", "allergens": [], "budget": 500}
-    result = client.post("/api/eval/token", json=p | overrides).raise_for_status().json()
+    if registered:
+        from uuid import uuid4
+
+        result = (
+            client.post(
+                "/api/signup",
+                json={
+                    "email": f"{uuid4()}@example.com",
+                    "password": str(uuid4()),
+                    "profile": p | overrides,
+                },
+            )
+            .raise_for_status()
+            .json()
+        )
+    else:
+        result = client.post("/api/eval/token", json=p | overrides).raise_for_status().json()
     assert list(result) == ["token"]
     return {"Authorization": "Bearer " + result["token"]}

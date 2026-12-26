@@ -20,7 +20,7 @@ def purchase(client, h, did):
 
 
 def test_new_allergy_immediate_all_surfaces(client):
-    h = token(client, diet="nonveg", allergens=["soy"])
+    h = token(client, registered=True, diet="nonveg", allergens=["soy"])
     rows = post(client, h, "search_restaurants")["restaurants"]
     conflict = next(
         d
@@ -82,7 +82,7 @@ def test_address_requires_details(client):
 
 
 def test_usual_differs_from_latest(client):
-    h = token(client)
+    h = token(client, registered=True)
     purchase(client, h, "D0001")
     event, _ = turn(client, h, "Get my usual")
     assert "at least two" in event["reply"]
@@ -117,7 +117,7 @@ def test_meal_and_rollback(client):
 
 
 def test_issue_reports_only_real_actions(client):
-    h = token(client)
+    h = token(client, registered=True)
     e, _ = turn(client, h, "My order is late")
     assert "couldn’t find" in e["reply"]
     receipt = purchase(client, h, "D0001")
@@ -143,7 +143,7 @@ def test_favourite_context_and_surprise(client):
 
 
 def test_group_invite_revocation_and_privacy(client):
-    h = token(client)
+    h = token(client, registered=True)
     friend = token(client, allergens=["dairy"])
     event, _ = turn(client, h, "Let my friends add items")
     code = event["group_invite"]["code"]

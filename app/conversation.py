@@ -52,6 +52,25 @@ def food_context(text):
     )
 
 
+NEARBY = re.compile(r"\b(?:near me|nearby|near by|around me|close to me|in my area)\b")
+
+
+def local_discovery(text):
+    """A broad, location-qualified food search needs no specific dish or model."""
+    if not NEARBY.search(text):
+        return False
+    words = NEARBY.sub(" ", text)
+    return bool(
+        re.fullmatch(
+            r"(?:(?:please|show|me|find|recommend|suggest|what's|what|is|the|some|any|"
+            r"good|great|best|top|top-rated|highly|rated|delicious|available|open|now)\s+)*"
+            r"(?:food|meals?|dishes|something to eat|something good to eat|food options)"
+            r"(?:\s+(?:available|open|now|please))*",
+            " ".join(words.split()),
+        )
+    )
+
+
 def asks_for_restaurants(text):
     text = re.sub(
         r"\b(?:restaur[ae]nts?|resturants?|restraunts?|restarants?)\b", "restaurant", text

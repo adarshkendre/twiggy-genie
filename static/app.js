@@ -67,13 +67,21 @@ function auth(mode){
    if(mode==='profile')await api('profile',p,'PUT')
    else{
     const result=await api(mode,mode==='login'?{email,password}:{email,password,profile:p})
-    sessionStorage.token=result.token;sessionStorage.guest='0'
+    const guestToken=token
+    const transfer=sessionStorage.guest==='1'&&cart?.items.length
+    token=sessionStorage.token=result.token;sessionStorage.guest='0'
+    if(transfer){
+     try{
+      await api('cart/claim',{guest_token:guestToken,revision:cart.revision})
+      sessionStorage.reviewCart='1'
+     }catch(err){sessionStorage.cartNotice='Guest cart not transferred. '+err.message}
+    }
    }
    location.assign('/')
   }catch(e){error.textContent=e.message;submit.disabled=false}
  }
  if(sessionStorage.guest==='1'){
-  el(root,'p','You’re using a guest cart. Signing in opens your account’s cart.')
+  el(root,'p','Log in or sign up to place an order. Eligible guest items move to an empty account cart. Existing account carts stay unchanged.')
   if(mode!=='login')btn(root,'Log in',()=>auth('login'))
   if(mode!=='signup')btn(root,'Create account',()=>auth('signup'))
  }else btn(root,'Sign out',()=>{sessionStorage.clear();location.assign('/login')})
@@ -117,7 +125,7 @@ function renderCart(c){
 function dishCard(root,d,action,label='Add to cart',qty=1){
  const card=el(root,'article','','card')
  el(card,'strong',(qty>1?qty+' × ':'')+d.name+' · ₹'+d.price*qty)
- el(card,'p',d.restaurant+' · ★ '+d.rating+' · '+d.eta+' min')
+ el(card,'p',d.restaurant+' · ★ '+d.rating+' · '+d.distance_km+' km · '+d.eta+' min')
  el(card,'p',d.veg_type+(d.jain_friendly?' · Jain':'')+' · Spice '+d.spice_level+'/5')
  el(card,'p','Listed allergens: '+(d.allergens.join(', ')||'none'))
  btn(card,label,action)
@@ -201,7 +209,7 @@ async function ask(message){
  for(const b of root.querySelectorAll('button'))b.disabled=true
  el(root,'div',message,'bubble user')
  const trace=el(root,'div'),reply=el(root,'div','Checking…','bubble')
- let words='',approval=false
+ let words='',approval=false,loginRequired=false
  scroll()
  try{
   await read(await api('chat',{message,session_id:sid}),(kind,value)=>{
@@ -232,8 +240,10 @@ async function ask(message){
       el(p,'strong','₹'+value.total+' total · '+value.eta+' min')
       el(p,'p',value.address+', '+value.city)
       if(value.requires_second_confirmation)el(p,'p','Above ₹2,000 · two approvals required')
-      approval=true
+      loginRequired=value.login_required
+      approval=!loginRequired
     }
+    if(kind==='login_required')loginRequired=true
     if(kind==='choices'){
       const box=el(trace,'div','','choices')
       value.items.forEach((d,i)=>dishCard(box,d,()=>ask('Option '+(i+1)),'Choose '+(i+1),value.quantity))
@@ -247,7 +257,11 @@ async function ask(message){
     const speech=new SpeechSynthesisUtterance(words)
     speech.lang='en-IN';speechSynthesis.speak(speech)
   }
-  if(approval||words.includes('confirm a second')){
+  if(loginRequired){
+    const row=el(reply,'div','','row')
+    btn(row,'Log in to continue',()=>auth('login'),'primary')
+    btn(row,'Create account',()=>auth('signup'),'outline')
+  }else if(approval||words.includes('confirm a second')){
     const row=el(reply,'div','','row')
     btn(row,approval?'Yes, confirm':'Confirm again',()=>ask('Yes'),'primary')
     btn(row,'No',()=>ask('No'),'outline')
@@ -319,6 +333,13 @@ try{
  renderCart(await api('view_cart',{}))
  if(document.body.dataset.page!=='/')auth(document.body.dataset.page.slice(1))
  watch()
+ if(sessionStorage.cartNotice){
+   el(modal('Review your account cart'),'p',sessionStorage.cartNotice)
+   delete sessionStorage.cartNotice
+ }else if(sessionStorage.reviewCart){
+   delete sessionStorage.reviewCart
+   await ask('Preview order')
+ }
  if(/^#join=[\w-]{43}$/.test(location.hash)){
    const code=location.hash.slice(6)
    history.replaceState(null,'','/')

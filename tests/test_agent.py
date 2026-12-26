@@ -30,7 +30,7 @@ def test_protein_preferences(client):
 
 
 def test_agent(client):
-    h = token(client)
+    h = token(client, registered=True)
     event, tools = turn(
         client,
         h,

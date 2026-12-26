@@ -32,6 +32,7 @@ class Tools:
         if result.isError or not result.structuredContent:
             reason = getattr(result.content[0], "text", "") if result.content else ""
             for message in (
+                "Log in or create an account before placing an order",
                 "Cart is empty",
                 "Order not found",
                 "Cancellation is only available before preparation",

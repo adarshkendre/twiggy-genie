@@ -9,15 +9,17 @@ import threading
 import time
 from collections import Counter
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 import uvicorn
 from sqlalchemy import select
 
-from app.auth import decode
+from app.auth import create, decode
 from app.config import settings
 from app.database import Session
 from app.models import CartItem, Confirmation, Order
+from app.schemas import Personal
 from evals.variants import variants
 from scripts.seed import ROOT
 
@@ -42,7 +44,8 @@ def check_case(http, case):
     text = case["text"]
     original = case.get("original", text)
     expected = case["expect"]
-    token = http.post("/api/eval/token", json=p).raise_for_status().json()["token"]
+    # Isolated account per scenario. Public guest tokens cannot check out.
+    token = create(Personal(**p), f"{uuid4()}@example.com", str(uuid4()))["token"]
     uid = decode(token)["sub"]
     headers = {"Authorization": "Bearer " + token}
     sid = None

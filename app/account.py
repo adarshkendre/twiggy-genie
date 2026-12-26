@@ -5,18 +5,66 @@ import re
 import secrets
 from datetime import timedelta
 
+import jwt
 from fastapi import APIRouter, Depends
-from pydantic import Field
+from pydantic import Field, SecretStr
 from sqlalchemy import func, select
 
-from .auth import identity
+from .auth import decode, identity
 from .commerce import Commerce
 from .database import Session
-from .guardrails import TRACKED_ALLERGENS, allowed, normalize, quote, require
+from .guardrails import TRACKED_ALLERGENS, Refused, allowed, combine, normalize, quote, require
 from .models import Cart, CartItem, Dish, Favourite, Order, OrderItem, Restaurant, key, now
 from .schemas import Change, Limits, Schema, Search
 
 routes = APIRouter(prefix="/api/group")
+cart_routes = APIRouter(prefix="/api/cart")
+
+
+class GuestCart(Schema):
+    guest_token: SecretStr
+    revision: int
+
+
+@cart_routes.post("/claim")
+def claim_guest_cart(data: GuestCart, uid=Depends(identity)):
+    """Transfer items only. Never copy the guest's profile, approval or invitation."""
+    try:
+        source = decode(data.guest_token.get_secret_value())["sub"]
+    except jwt.InvalidTokenError as exc:
+        raise Refused("Guest session expired. Please rebuild your cart.") from exc
+    with Session.begin() as db:
+        list(
+            db.scalars(
+                select(Cart)
+                .where(Cart.user_id.in_([uid, source]))
+                .order_by(Cart.user_id)
+                .with_for_update()
+            )
+        )
+        guest, account = Commerce(db, source, True), Commerce(db, uid, True)
+        require(account.registered() and not guest.registered(), "Invalid cart transfer")
+        basket = guest.view_cart()
+        require(
+            basket.items and basket.revision == data.revision,
+            "Guest cart changed. Please review your items.",
+        )
+        require(
+            not account.view_cart().items,
+            "Your account already has a cart. Guest items were not added.",
+        )
+        limits = combine(
+            guest.cart.restrictions,
+            Limits(
+                diet=guest.p.diet, exclude_allergens=sorted(normalize(guest.effective.allergens))
+            ),
+        )
+        for item in basket.items:
+            account.add_to_cart(
+                Change(dish_id=item.id, quantity=item.quantity, **limits.model_dump())
+            )
+        guest.clear()
+        return account.view_cart()
 
 
 def allergy_change(text):

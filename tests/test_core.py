@@ -25,7 +25,7 @@ def test_login(client):
 
 
 def test_mcp(client, server):
-    headers = token(client)
+    headers = token(client, registered=True)
 
     async def run():
         async with (
@@ -59,7 +59,7 @@ def test_mcp(client, server):
 
 
 def test_checkout(client):
-    a, b = token(client), token(client)
+    a, b = token(client, registered=True), token(client)
 
     def post(name, h=a, **args):
         return client.post("/api/" + name, json=args, headers=h)

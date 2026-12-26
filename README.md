@@ -93,6 +93,10 @@ The OAuth tests exercise the official MCP client with a simulated browser callba
 
 ## Test tokens and MCP Inspector
 
+**Checkout requires a signed-in account.** Guest tokens from `/api/eval/token` can browse, edit a cart and request a preview. A guest preview reports `login_required: true`. Calling `place_order` with that token fails even with a valid confirmation ID. For end-to-end checkout, use a JWT from `/api/signup` or `/api/login`, or connect with OAuth. The local scenario runner provisions a fresh registered identity per case. An external grader using only guest tokens cannot complete checkout.
+
+After login or signup, the browser uses `POST /api/cart/claim` to move eligible guest items into an empty account cart. It verifies the guest token and revision, preserves restrictions and checks the signed-in profile. An existing account cart is never overwritten. The customer must approve a new preview under the signed-in identity.
+
 POST /api/eval/token accepts an unauthenticated profile. Every valid call creates a separate account and empty cart. The supplied diet can be veg, jain, eggetarian or nonveg. Prices, budgets and max_total use whole INR.
 
 ~~~sh

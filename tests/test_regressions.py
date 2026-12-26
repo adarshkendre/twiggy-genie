@@ -46,7 +46,7 @@ def test_expired_jwt_and_fresh_profiles(client):
 
 
 def test_geography_and_update_invalidates(client):
-    h = token(client, lat=13.04221, lng=77.61355)
+    h = token(client, registered=True, lat=13.04221, lng=77.61355)
 
     def call(name, **kw):
         return client.post("/api/" + name, headers=h, json=kw)
