@@ -1,4 +1,8 @@
-# Genie evaluation · live
+# Historical live evaluation · Groq
+
+> Archived baseline from before the xKiro migration and registered checkout requirement. The local outcome checks passed, but the live runner returned a failure because 17 cases used fallback. One case recorded a 429 and 16 recorded a wait-limit failure. This is not an xKiro benchmark.
+
+[Per-case data](live.json) · [Current evaluation instructions](../../README.md#verification)
 
 - **mode** live
 - **model** openai/gpt-oss-20b

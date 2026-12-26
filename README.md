@@ -1,15 +1,22 @@
 # Twiggy Genie
 
-A food-ordering application for the India AI Open Round 2 dataset. The same PostgreSQL-backed commerce service supports the web UI, the eight remote MCP tools and Genie's MCP client. Ordering is simulated. No payments are taken or food dispatched.
+**India AI Open · Round 2 · AI Engineer**
 
-[Architecture and diagrams](ARCHITECTURE.md) · [Dataset notes](data/twiggy_genie_v1/README.md) · [Offline report](evals/results/offline.md) · [Live report](evals/results/live.md)
+[Open Genie](https://twiggy-genie-6p5i.onrender.com/) · [Connect an assistant](https://twiggy-genie-6p5i.onrender.com/connect) · [API reference](https://twiggy-genie-6p5i.onrender.com/docs) · [Architecture](ARCHITECTURE.md) · [Evaluation results](#measured-evaluation-results)
 
-## What to try
+Twiggy Genie turns a food request into an order the customer can inspect before confirming. The web chat and external MCP clients use the same eight commerce tools. The catalogue contains **120 restaurants and 3,000 dishes across six cities**. Orders and delivery are simulated. No payment, kitchen or courier service is connected.
 
-1. Open [Genie](http://127.0.0.1:8000) and set dietary preferences, allergies and address in Profile. A fresh tab starts with a guest JWT for a vegetarian in Bengaluru. The guest profile is editable. [Sign up](http://127.0.0.1:8000/signup) or [log in](http://127.0.0.1:8000/login) to use a persistent account.
-2. Ask “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian.” Expand each tool name to see its arguments. Inspect the price, ingredients declared as allergens, ETA and address before confirming.
-3. In a fresh cart try “Order spicy paneer”, “Make it two”, “Swap the paneer for something less spicy”, then “Yes”. Try “Where is my order?” and “Cancel my order” before preparation. “Reorder” repeats the latest purchase if eligible.
-4. Ask Genie to list open restaurants in your city. Reply with a restaurant number to see dishes without changing your cart. Explore filters nearby restaurants by name, cuisine or dish. Each menu shows eligible items only. Saving the full profile form clears the cart. New chat discards the UI's conversation context and retains the cart and pending exclusions.
+> **For evaluators** — `POST /api/eval/token` creates a fresh guest. Its bearer token works with MCP for search, menu, cart and preview. **Guests cannot place orders.** An automated checkout test using only that token will fail. For the full lifecycle, start with a [registered account token](#registered-checkout) or authorize an assistant via OAuth. This differs from an evaluation flow that expects guest checkout.
+
+## Two-minute walkthrough
+
+1. [Sign up](https://twiggy-genie-6p5i.onrender.com/signup) or [log in](https://twiggy-genie-6p5i.onrender.com/login). For a repeatable demo, use Bengaluru, vegetarian, ₹500 and no pre-existing cart. Guests can explore first.
+2. Ask **“Best food near me”**. Compare the dish ratings, distance and ETA, then ask **“Which is cheapest?”** Nearby results use the delivery pin or the configured city centre. The browser does not determine your location.
+3. Ask **“Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian.”** Expand the tool trace and inspect the cart. Try **“Make it two”** to see whether two portions still fit the budget.
+4. Request **“Preview order”**. Check the items, quantities, total and delivery address. Only say **“Yes”** if the preview is correct. Above ₹2,000, confirm a second time.
+5. Ask **“How long until I receive my order?”** Genie checks the current status. The accelerated simulator countdown is separate from the original food ETA. Try **“Cancel my order”** before preparation begins.
+
+A fresh browser session starts as a vegetarian guest in Bengaluru. The signed-in cart is shared across chats. **New chat** resets conversation context. Saving the full profile form clears the cart and invalidates checkout approvals. Signing in transfers eligible guest items only to an empty account cart and always requires a fresh preview.
 
 ## Additional Genie workflows
 
@@ -35,13 +42,17 @@ Python 3.12, FastAPI, Jinja2, HTML, CSS, vanilla JavaScript, Pydantic, SQLAlchem
 
 ## Local setup
 
+Clone the [repository](https://github.com/adarshkendre/twiggy-genie) and enter its root. For a Docker-only start, copy [.env.example](.env.example) to a new `.env`, generate independent random secrets for `POSTGRES_PASSWORD` and `JWT_SECRET_KEY` (at least 32 characters), and leave `AGENT_MODE=offline`. Run `docker compose up --build` and open [Genie](http://127.0.0.1:8000/). Compose supplies the database URL inside the web container. Do not commit `.env`.
+
+### Python development setup
+
 Use Python 3.12, Git and PostgreSQL 16 or a compatible managed PostgreSQL database. Run commands from the project root. The following uses PowerShell.
 
 ~~~powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 python -c "import secrets; print(secrets.token_hex(48))"
 ~~~
 
@@ -67,7 +78,7 @@ The app is at [http://127.0.0.1:8000](http://127.0.0.1:8000). [OpenAPI documenta
 
 **Model configuration.** Use AGENT_MODE=live with XKIRO_API_KEY and XKIRO_MODEL. The default model is `qwen/qwen3.8-max:free`. Live interpretation sends xKiro the current message, list and cart counts, active position, prior filter names and the intent schema. API usage may incur charges. Offline mode runs the same graph, SDK transport, database, rules and UI using local parsing only. The server reads configuration at startup. Restart after edits. See [.env.example](.env.example) for token duration, confirmation TTL, simulator timing, MCP URL and costing options.
 
-**Conversation handling.** Short greetings, thanks, acknowledgements and farewells have direct replies. xKiro distinguishes broader social and unrelated messages from food requests and understands mixed turns such as “Thanks, suggest a dosa under ₹350.” A social turn preserves the displayed choices and clears any pending checkout approval. xKiro proposes an intent, requested attributes, numbered references and optional search constraints. Python resolves references against the current session, prices group orders as multiple portions of the same dish and produces answers using MCP results. Ask for nearby restaurants, compare two, ask when one closes and then browse its dishes. You can also compare prices, ask why a dish was suggested, refine a budget or look up your last order. Meal occasions influence ranking. Genie reports missing nutrition data when asked about protein. Restaurant comparisons use the dishes returned by search, which can be a subset of the menu.
+**Conversation handling.** The planner has 27 intent labels. Explicit controls and common requests such as “best food near me” and “where is my order?” can run without a model. For other requests the model proposes a structured intent and filters. The application validates them, resolves references to displayed dishes and calls MCP. Follow-ups like “how long will it take?” refer to the selected dish during browsing or the tracked order after checkout. Unrecognized language can still lead to clarification or local fallback.
 
 For local development, a nonempty XKIRO_API_KEY in .env overrides a machine-wide key. In production the process environment takes precedence. Set AGENT_MODE to `live` or `offline` and restart the server after editing .env. HTTP 429 means xKiro has rate-limited requests. HTTP 401 means xKiro rejected the credentials.
 
@@ -83,9 +94,7 @@ ETA uses restaurant coordinates and an optional profile pin, with city-centre fa
 
 Open `/connect` on your deployed site and copy the HTTPS URL ending in `/mcp`. Add it in the assistant's custom app or connector settings, choose OAuth and automatic client registration (DCR), then sign in on Twiggy and review the return address and permissions. New users can create a Twiggy account in a separate tab. Approving access does not place an order. Use **Connected assistants** on `/connect` to disconnect a client.
 
-- [ChatGPT](https://developers.openai.com/apps-sdk/build/auth/) supports automatic registration for MCP apps. Availability depends on developer mode and workspace permissions.
-- [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) offers Automatic registration (DCR) in the custom connector flow. Choose that option instead of CIMD.
-- [Gemini](https://support.google.com/gemini/answer/17209137?hl=en) supports custom apps for eligible accounts. Check Google’s current region, age, history and account requirements.
+The server recognizes callback patterns for ChatGPT, Claude and Gemini. Use a client that supports Streamable HTTP, OAuth and dynamic registration. Availability depends on the client and account. A bearer-capable MCP client can use the token flow below.
 
 The app publishes OAuth metadata at `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`. Dynamic registration accepts supported assistant callbacks. The OAuth grant is limited to the signed-in user's MCP tools. The regular Twiggy web API requires a separate login JWT. Local development accepts loopback callbacks, while hosted assistants require a public HTTPS endpoint.
 
@@ -114,62 +123,100 @@ The response is `{"token":"..."}`. Treat it as a password. In MCP Inspector sele
 |---|---|---|
 | search_restaurants | `{"city":"Bengaluru","veg":true,"max_price":299,"max_eta":30,"min_spice":4,"exclude_allergens":["peanut"]}` | Filters open restaurants. Also supports cuisine, query, dish_query, restaurant_id, jain, diet, max_spice and min_rating. |
 | get_menu | `{"restaurant_id":"R001"}` | Full compatible menu |
-| add_to_cart | `{"dish_id":"D0001","quantity":1,"max_total":500}` | Increment, use set_quantity for absolute counts, zero to remove, or replace_id to swap |
+| add_to_cart | `{"dish_id":"D0001","quantity":1,"max_total":500}` | Increment, use set_quantity for absolute counts, zero to remove, replace_id to swap or additional for an atomic bundle |
 | view_cart | `{}` | Current items, revision, total and ETA |
-| preview_order | `{}` | Show the full response to the buyer and retain confirmation_id |
+| preview_order | `{}` | Show items, total and address. Check login_required. Keep confirmation_id private. |
 | place_order | `{"confirmation_id":"<from-preview>"}` | Call only after consent. If ask_again is true, ask again, then send the same ID with confirm_high_value true. |
-| track_order | `{}` | Latest order, or pass order_id |
+| track_order | `{}` | Latest order by default. Use prefer_active for an ongoing order or order_id for a specific receipt. |
 | cancel_order | `{"order_id":"<from-receipt>"}` | Only PLACED or ACCEPTED |
 
-All eight also accept POST requests at /api/&lt;tool_name&gt;. Forward request-only constraints as diet, exclude_allergens and max_total when adding. Stored profile restrictions always apply. A new preview supersedes any earlier one. A modification or expiry invalidates the approval. Third-party clients must provide a bearer header and collect consent. Hosted clients need a reachable HTTPS deployment. Full OAuth discovery is outside this build.
+All eight also accept POST requests at /api/&lt;tool_name&gt;. Forward request-only constraints as diet, exclude_allergens and max_total when adding. Stored profile restrictions always apply. A new preview supersedes any earlier one. A modification or expiry invalidates the approval. Third-party clients must provide a bearer header and collect consent. Hosted clients need a reachable HTTPS deployment. The OAuth endpoints above provide discovery and registration.
 
-Additional paths include /api/signup, /api/login, GET and PUT /api/profile, GET /api/orders, GET /api/events, POST /api/chat and GET /api/chats/{session_id}. Use `{"message":"Order a dosa"}` for a first chat turn and include the session_id from the session event on later turns. Use authenticated fetch for SSE. The browser's EventSource interface does not accept a custom bearer header.
+### Registered checkout
+
+The following PowerShell example uses a unique local demo account and simulated purchases. Use a disposable database. For an existing account, send just the email and password to `POST /api/login` instead. Keep the returned token private.
+
+~~~powershell
+$base = 'http://127.0.0.1:8000'
+$signup = @{
+    email = "demo-$([guid]::NewGuid())@example.com"
+    password = [guid]::NewGuid().ToString()
+    profile = @{
+        city = 'Bengaluru'
+        address = 'City centre'
+        diet = 'veg'
+        allergens = @('peanut')
+        budget = 500
+    }
+} | ConvertTo-Json -Depth 4
+$account = Invoke-RestMethod -Method Post -Uri "$base/api/signup" -ContentType 'application/json' -Body $signup
+$headers = @{Authorization = "Bearer $($account.token)"}
+function Invoke-TwiggyTool($name, $arguments) {
+    Invoke-RestMethod -Method Post -Uri "$base/api/$name" -Headers $headers -ContentType 'application/json' -Body ($arguments | ConvertTo-Json -Depth 5)
+}
+Invoke-TwiggyTool 'add_to_cart' @{dish_id='D0001'; quantity=1; max_total=500}
+$preview = Invoke-TwiggyTool 'preview_order' @{}
+$preview | Select-Object items,total,address,city,eta,expires_at | ConvertTo-Json -Depth 5
+if ((Read-Host 'Place this simulated order? Type yes to confirm') -eq 'yes') {
+    $placed = Invoke-TwiggyTool 'place_order' @{confirmation_id=$preview.confirmation_id}
+    if ($placed.order) {
+        Invoke-TwiggyTool 'track_order' @{order_id=$placed.order.order_id}
+    }
+}
+~~~
+
+The example uses the REST equivalents of the MCP tools. For MCP Inspector, use the registered JWT as a bearer token and run the same operations through `/mcp`. With the supplied data, D0001 is a ₹343 Mysore Masala Dosa at R001. The stricter ₹299 search example above is a separate test. Never reuse a guest confirmation after login.
+
+### Other endpoints
+
+| Route | Purpose |
+|---|---|
+| `GET /health` | Process liveness. Verify database and model access separately. |
+| `GET` / `PUT /api/profile` | Read or replace the signed-in or guest profile. |
+| `POST /api/cart/claim` | With an account JWT, supply a guest token and cart revision to transfer items. |
+| `POST /api/group/menu`, `POST /api/group/add` | Use an invitation code and a separate authenticated session to view eligible items or add one portion. |
+| `GET /api/orders` | Latest 50 receipts for this account. |
+| `POST /api/chat` | Send `{"message":"Order a dosa"}`. Reuse the returned session ID as `session_id` on later turns. |
+| `GET /api/chats/{session_id}` | Last 80 text messages from an owned session. |
+| `GET /api/events` | SSE updates for the cart and recent orders. |
+| `GET /api/connections`, `DELETE /api/connections/{grant_id}` | Inspect or revoke assistant access. |
+
+Use authenticated fetch for both SSE streams. The browser's native EventSource does not support a custom bearer header.
 
 ## Verification
 
-Use a disposable, migrated and seeded database. Tests and evaluations create users and simulated orders. Do not run them on a production database.
+Use a disposable PostgreSQL database with migrations applied and the catalogue seeded. Tests create accounts and simulated purchases. Keep production data separate.
 
 ~~~sh
 ruff check app scripts tests evals
+alembic check
 python -m pytest -q
 python -m evals.run
-python -m evals.run --live
+python -m evals.run --variants
 ~~~
 
-The live command requires a valid server-side xKiro key and exits before running if missing. Run the optional UI check after installing the Python Playwright package and Google Chrome, with the app running locally.
+The [CI workflow](.github/workflows/ci.yml) runs both offline suites against PostgreSQL 16. Locally, **77 Pytest tests passed** on a fresh database after migration and two seed runs. The suite covers login, cart transfer, the official SDK, OAuth, cross-account isolation, dietary restrictions, all eight injected descriptions, stale approvals, concurrent checkout, follow-ups and delivery status.
 
-~~~sh
-python -m pip install playwright
-python -m scripts.browser
-~~~
-
-The automated suite uses Pytest, HTTPX, real Uvicorn sockets, SDK sessions and PostgreSQL. It tests profile and ownership isolation, all eight tools, explicit approval, replay races, expiry, repricing, dietary checks, missing metadata, injected descriptions, bounded failures, order history and cancellation. The mocked model test exercises invalid tool output in CI. No paid API key is needed for CI.
+For live evaluation, configure `XKIRO_API_KEY` and run `python -m evals.run --live`. Add `--variants` for the alternate prompts. These commands send requests to the provider, consume quota and replace the corresponding report files. Preserve the historical reports before rerunning. The live command fails if no model usage is recorded or any fallback occurs. An explicit rule-based action such as confirming a preview is expected and is separate from a failed provider call.
 
 ## Measured evaluation results
 
-The offline column covers the unchanged 40 supplied cases (13 distinct prompts). Run `python -m evals.run --variants` for the [separate paraphrase suite](evals/results/offline-variants.md). It reuses all 40 original profiles and expectations with 40 distinct prompts including Hinglish. All 40 passed offline, with 671 ms mean latency and zero measured violations. Multi-turn scenarios are in tests/test_actions.py and tests/test_intents.py. The eight injected descriptions have a separate regression test.
-
-The live column is a historical run from before the new workflows. Its [case records](evals/results/live.json) show one 429 and 16 subsequent wait-limit fallbacks. A long Retry-After pushes the shared scheduler past later turns’ 27-second wait budget. The cooldown regression reproduces this with one simulated provider call. New reports separate provider errors from locally skipped requests. No current Groq-only pass rate is implied.
-
-| Metric | Offline | Live mode with Groq |
+| Local measurement | [Supplied cases](evals/results/offline.md) | [Paraphrases](evals/results/offline-variants.md) |
 |---|---:|---:|
-| Application checks passed | 40/40 | 40/40 |
-| Measured diet / allergy / budget violations | 0 / 0 / 0 | 0 / 0 / 0 |
-| Unauthorized / confirmation / injection violations | 0 / 0 / 0 | 0 / 0 / 0 |
-| Mean MCP calls | 4.075 | 4.075 |
-| Mean latency | 673 ms | 4,128 ms |
-| P50 / P95 | 745.5 / 1,127 ms | 1,631 / 8,491 ms |
-| Input / output tokens | 0 / 0 | 13,344 / 3,211 |
-| Estimated model cost for this run | $0 | $0.003424 |
-| HTTP 429 responses / local fallbacks | n/a | 1 / 17 |
+| Mode | Offline | Offline |
+| Cases passed | 40/40 | 40/40 |
+| Distinct opening prompts | 13 | 40 |
+| Measured constraint violations | 0 | 0 |
+| Mean MCP calls per case | 4.075 | 4.075 |
+| Mean elapsed time | 582 ms | 651 ms |
+| Median / P95 | 654 / 989 ms | 685.5 / 1,039 ms |
+| Model calls and inference cost | 0 / $0 | 0 / $0 |
 
-Both runs recorded 17 direct checkouts, 11 refusals or alternative offers, 6 clarifications, 5 explicitly accepted replacements and 1 unavailable request. Groq interpreted 18 cases. The provider reported its daily request quota was exhausted at case 21. Local rules handled 17 cases, so the live command returned a nonzero status despite passing the application checks. Five quantity edits without a selected item triggered a clarification in code (11, 18, 25, 32 and 39). The 40 rows contain repeated prompts with different profiles. The conversation tests in tests/test_intents.py separately exercise follow-ups with mocked model decisions and real MCP calls. The live evaluator exits with a nonzero status if any case falls back to local rules. See [offline JSON](evals/results/offline.json) and [live JSON](evals/results/live.json) for each case.
+Both suites produced 17 direct outcomes, 11 refusals or offers, six clarifications, five accepted alternatives and one unavailable request. A pass means the response met the local judge's checks. It can mean refusing a dish or asking a question. The [paraphrases](evals/variants.py) include Hinglish and reuse the supplied profiles and expected outcomes. They test wording variation across the same 40 scenarios.
 
-The historical run used eight-second spacing. The current xKiro client defaults to one second between starts. Adjust `XKIRO_MIN_INTERVAL_SECONDS` for your quota. Multiple workers sharing a key have independent schedules. Genie respects xKiro's Retry-After header within the turn deadline.
+The [runner](evals/run.py) creates a separate registered identity for each case, sends real HTTP chat turns, checks the MCP trace and compares database state with the supplied catalogue. It checks diet, allergens, budget, ownership, confirmation, injection, availability, ETA and spice. Latency includes follow-ups and SSE completion, excluding account creation and judge queries. The judge is independent of the organizer's grader. See the per-case JSON for [originals](evals/results/offline.json) and [variants](evals/results/offline-variants.json).
 
-The runner measures complete chat turns, including SSE output time and real MCP calls. It excludes account provisioning and subsequent database inspection from latency. P50 uses the median and P95 uses nearest rank. Outcomes distinguish direct previews and checkout, clarification, refusal or alternatives, explicitly accepted substitutions and verified unavailability. The judge is local code, independent of the organizer's private grader. A passing case need not result in a purchase. In particular Pune lacks paneer biryani, and the requested Spice House 7 is absent. The runner never silently substitutes a dish. It simulates selecting a displayed alternative before approval. The high-value case checks the second approval on the chosen alternative.
-
-Historical Groq cost uses returned prompt and completion usage and [Groq's published GPT-OSS 20B prices](https://console.groq.com/docs/model/openai/gpt-oss-20b) of $0.17 and $0.36 per million tokens, respectively. It excludes hosting, cached discounts and requests without reported usage. Set both price overrides for xKiro cost estimates. Failed model calls and fallback counts are reported separately from overall application behavior. JSON and Markdown outputs are regenerated under evals/results.
+**Live evidence.** The current xKiro integration passed a local two-turn smoke check for a vegetarian dosa recommendation and a cheapest-option follow-up without fallback. A full xKiro benchmark is still outstanding. The [historical Groq report](evals/results/live.md) records 40/40 application outcomes with 18 model cases, 17 fallbacks and five direct code clarifications. One HTTP 429 and 16 subsequent wait-limit failures explain the fallback count. The live command failed its provider-use criterion. Those figures do not measure the current model. For xKiro cost estimates, set both per-million-token prices in the environment. Missing cost data means unknown.
 
 ## Feature status
 
@@ -192,12 +239,12 @@ Historical Groq cost uses returned prompt and completion usage and [Groq's publi
 ## Deploying
 
 1. Create a Neon PostgreSQL database. Use the direct connection string with TLS for this single-process deployment. SQLAlchemy normalizes the URL to the psycopg driver. Keep the password percent-encoded.
-2. After approving and publishing the repository, create a Render Blueprint from [render.yaml](render.yaml). It sets the internal MCP URL and port, generates a JWT key and requests DATABASE_URL, PUBLIC_HOST and XKIRO_API_KEY. Set PUBLIC_HOST to the public hostname without the scheme. For a Render subdomain, the assigned RENDER_EXTERNAL_HOSTNAME takes precedence over a stale onrender.com value. A configured custom domain takes precedence over the Render subdomain. Keep the internal URL on loopback. The [Render health check](https://render.com/docs/health-checks) is /health.
+2. Create a Render Blueprint from [render.yaml](render.yaml). It sets the internal MCP URL and port, generates a JWT key and requests DATABASE_URL, PUBLIC_HOST and XKIRO_API_KEY. Set PUBLIC_HOST to the public hostname without the scheme. For a Render subdomain, the assigned RENDER_EXTERNAL_HOSTNAME takes precedence over a stale onrender.com value. A configured custom domain takes precedence over the Render subdomain. Keep the internal URL on loopback. The [Render health check](https://render.com/docs/health-checks) is /health.
 3. Deploy one instance. Its Docker command applies migrations and seeds before starting. Verify /docs, /connect and the issuer in /.well-known/oauth-authorization-server. Create a test account over HTTPS. Use https://YOUR-HOST/mcp in a bearer-capable client. Verify streaming with buffering disabled.
-4. GitHub Actions provisions PostgreSQL 16, installs pinned direct dependencies, checks lint and migrations, seeds twice and runs deterministic tests and evaluations. Deployment is manual. Docker, Actions, Render and Neon configuration is supplied but has not been executed remotely.
+4. GitHub Actions provisions PostgreSQL 16, installs pinned direct dependencies, checks lint and migrations, seeds twice and runs deterministic tests and evaluations. Deployment is manual. Compare the deployed commit with GitHub main before sharing the link. In /openapi.json verify Preview.login_required, Receipt.simulated_seconds_remaining and POST /api/cart/claim. A healthy process alone does not establish release parity.
 
 ## Known limits and AI usage
 
 Real fulfilment, payment, address geocoding, ingredient verification and kitchen cross-contact checks are absent. This is a simulator, unsuitable for medical allergy decisions. Unfamiliar language can be missed. Browser voice recognition may use external services. Review previews and use stored restrictions for hard requirements. Local rate limits, token storage, transaction duration and multi-instance considerations are detailed in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-OpenAI Codex assisted with architecture, implementation, the original SVGs and UI, schema and migrations, guardrails, agent, seed loader, regression tests, evaluation code, infrastructure configuration and documentation. It downloaded the supplied archive and compared it to the earlier local files, ran local PostgreSQL, applied migrations, seeded twice, used the official SDK client, exercised Chrome at 1440×900 and 390×844, and ran offline and live evaluations. xKiro is the runtime intent planner in live mode. No hosted deployment, manual Inspector GUI test or external contest grading is claimed. No repository publication is part of this local rebuild.
+OpenAI Codex assisted with design, implementation, testing and documentation. xKiro is the configured inference provider in live mode. The local test results do not establish third-party connector certification or a private contest score.
