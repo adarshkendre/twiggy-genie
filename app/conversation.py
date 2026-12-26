@@ -71,6 +71,36 @@ def local_discovery(text):
     )
 
 
+def asks_for_tracking(text, memory):
+    """Separate delivery progress from estimates for dishes still being considered."""
+    text = " ".join(text.replace("’", "'").replace("recieve", "receive").split())
+    if re.search(
+        r"\b(?:cancel|refund|wrong|missing|late|delayed|if i order|before ordering)\b", text
+    ):
+        return False
+    if re.fullmatch(r"(?:please )?track(?: please)?", text):
+        return True
+    subject = re.search(
+        r"\b(?:(?:my|the|our|this|current|latest|last) (?:food |twiggy )?(?:order|delivery|food)|order (?:status|eta|kab)|delivery status)\b",
+        text,
+    )
+    progress = re.search(
+        r"\b(?:where|when|track|status|update|eta|how long|how much (?:more )?time|"
+        r"time left|arriv\w*|reach|receive|delivered|on the way|kab|kitn[ai] (?:der|time)|kahan)\b",
+        text,
+    )
+    if subject and progress:
+        return True
+    return bool(
+        memory.get("tracking_id")
+        and re.fullmatch(
+            r"(?:how long(?: (?:will it take|until it arrives|left|more))?|how much (?:more )?time(?: left)?|"
+            r"when will it (?:arrive|be delivered)|where is it|eta|any updates?|status|kitni der)",
+            text,
+        )
+    )
+
+
 def asks_for_restaurants(text):
     text = re.sub(
         r"\b(?:restaur[ae]nts?|resturants?|restraunts?|restarants?)\b", "restaurant", text

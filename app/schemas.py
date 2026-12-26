@@ -166,6 +166,10 @@ class OrderRef(Schema):
     order_id: Name | None = None
 
 
+class Tracking(OrderRef):
+    prefer_active: bool = False
+
+
 class Purchased(Schema):
     dish_id: str
     name: str
@@ -179,6 +183,7 @@ class Status(Schema):
 
 
 class Receipt(Schema):
+    simulated_seconds_remaining: int | None = None
     order_id: str
     status: str
     total: int

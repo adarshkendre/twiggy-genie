@@ -14,6 +14,7 @@ from .conversation import (
     SOCIAL_REPLIES,
     answer,
     asks_for_restaurants,
+    asks_for_tracking,
     food_context,
     local_discovery,
     refine,
@@ -94,7 +95,41 @@ def graph(tools, emit, uid=None):
                 "reply": "This exceeds ₹2,000. Please confirm a second time to place this order.",
             }
         emit("order", result["order"])
-        return {"memory": {}, "reply": "Order placed. I’ll keep you updated here."}
+        return {
+            "memory": {"tracking_id": result["order"]["order_id"]},
+            "reply": "Order placed. I’ll keep you updated here.",
+        }
+
+    async def tracking(text, mem):
+        args = {"prefer_active": not re.search(r"\b(?:latest|last)\b", text)}
+        if mem.get("tracking_id") and not re.search(r"\b(?:order|food|delivery)\b", text):
+            args = {"order_id": mem["tracking_id"]}
+        try:
+            order = await call("track_order", **args)
+        except ToolFailure as exc:
+            if "Order not found" not in str(exc):
+                raise
+            return {
+                "memory": mem,
+                "reply": "I couldn’t find an order on this account. If you’ve already ordered, please sign in with the account you used.",
+            }
+        emit("order", order)
+        status = order["status"]
+        message = {
+            "PLACED": "has been placed",
+            "ACCEPTED": "has been accepted",
+            "PREPARING": "is being prepared",
+            "OUT_FOR_DELIVERY": "is out for delivery",
+            "DELIVERED": "has been delivered",
+            "CANCELLED": "was cancelled",
+        }[status]
+        reply = f"Your order #{order['order_id'][:6]} {message}."
+        remaining = order.get("simulated_seconds_remaining")
+        if remaining is not None:
+            minutes, seconds = divmod(remaining, 60)
+            duration = (f"{minutes} min " if minutes else "") + f"{seconds} sec"
+            reply += f" Simulated delivery in about {duration}. The original delivery estimate was {order['eta']} min."
+        return {"memory": {"tracking_id": order["order_id"]}, "reply": reply}
 
     async def list_restaurants(text, cart, mem, filters, decision):
         prior = mem.get("filters", {})
@@ -166,11 +201,11 @@ def graph(tools, emit, uid=None):
         if text in {"no", "stop", "never mind", "nahi", "no thanks", "no thank you"}:
             return {"memory": {}, "reply": "I haven’t placed an order. Your cart is unchanged."}
         cancel = re.fullmatch(r"cancel (my |the |last )?order", text)
-        if cancel or re.fullmatch(
-            r"(?:track(?: (?:my |the |last )?(?:food )?order)?|where(?: is|'s) (?:my |the )?(?:food |twiggy )?order|(?:my )?order status)(?: please)?",
-            text,
-        ):
-            o = await call("cancel_order" if cancel else "track_order")
+        if asks_for_tracking(text, mem):
+            emit("intent", {"intent": "track_order"})
+            return await tracking(text, mem)
+        if cancel:
+            o = await call("cancel_order")
             emit("order", o)
             return {
                 "memory": mem,
@@ -270,6 +305,8 @@ def graph(tools, emit, uid=None):
                 )
             if kind in SOCIAL_REPLIES:
                 return conversational(kind)
+            if kind == "track_order":
+                return await tracking(text, mem)
             if kind == "history":
                 last = await call("track_order")
                 summary = ", ".join(f"{x['quantity']} × {x['name']}" for x in last["items"])

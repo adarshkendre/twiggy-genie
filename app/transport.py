@@ -82,7 +82,11 @@ TOOLS = {
         s.Placed,
         "Requires a registered account. Submit the current confirmation_id after consent. When ask_again is true, obtain a second approval and repeat with confirm_high_value true.",
     ),
-    "track_order": (s.OrderRef, s.Receipt, "Get status by order ID, defaults to latest."),
+    "track_order": (
+        s.Tracking,
+        s.Receipt,
+        "Get status by order ID, defaults to latest. prefer_active looks for an ongoing order first. eta is the original estimate in minutes.",
+    ),
     "cancel_order": (
         s.OrderRef,
         s.Receipt,

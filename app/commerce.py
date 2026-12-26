@@ -1,3 +1,4 @@
+import math
 import re
 from datetime import timedelta
 from decimal import Decimal
@@ -316,6 +317,12 @@ class Commerce:
             select(History).where(History.order_id == o.id).order_by(History.at)
         )
         return Receipt(
+            simulated_seconds_remaining=max(
+                0,
+                math.ceil((len(STEPS) - 1) * o.step_seconds - (now() - o.created).total_seconds()),
+            )
+            if o.status in STEPS[:-1]
+            else None,
             order_id=o.id,
             status=o.status,
             total=o.total,
@@ -341,6 +348,19 @@ class Commerce:
         return o
 
     def track_order(self, a):
+        if not a.order_id and getattr(a, "prefer_active", False):
+            active = (
+                select(Order)
+                .where(Order.user_id == self.uid, Order.status.in_(STEPS[:-1]))
+                .order_by(Order.created.desc())
+                .limit(1)
+                .with_for_update()
+            )
+            while o := self.db.scalar(active):
+                advance(self.db, o)
+                if o.status in STEPS[:-1]:
+                    return self.receipt(o)
+                self.db.flush()
         return self.receipt(self.lookup(a))
 
     def cancel_order(self, a):

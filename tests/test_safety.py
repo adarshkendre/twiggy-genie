@@ -106,6 +106,42 @@ def test_high_value(client):
     assert turn(client, h, "yes", sid)[0]["order"]["total"] == 2058
 
 
+def test_order_eta_and_followup_without_model(client, monkeypatch):
+    async def unexpected(*args):
+        raise AssertionError("Tracking must work independently of the model")
+
+    monkeypatch.setattr("app.agent.interpret", unexpected)
+    h = token(client, registered=True)
+    question = "how much time it could take to recieve the order"
+    empty, calls = turn(client, h, question)
+    assert calls == ["track_order"] and "couldn’t find an order" in empty["reply"]
+    client.post("/api/add_to_cart", headers=h, json={"dish_id": "D0001"}).raise_for_status()
+    preview, _ = turn(client, h, "preview")
+    sid = preview["session"]["id"]
+    placed, _ = turn(client, h, "yes", sid)
+    oid = placed["order"]["order_id"]
+    for query in (
+        "How long will it take?",
+        question,
+        "When will my order arrive?",
+        "Mera order kab aayega?",
+    ):
+        result, calls = turn(client, h, query, sid)
+        assert calls == ["track_order"] and result["order"]["order_id"] == oid
+        assert result["order"]["simulated_seconds_remaining"] > 0
+        assert (
+            "Simulated delivery" in result["reply"]
+            and "original delivery estimate" in result["reply"]
+        )
+        assert "fallback" not in result
+    with Session.begin() as db:
+        o = db.get(Order, oid)
+        o.created = now() - timedelta(seconds=4 * o.step_seconds + 1)
+    done, calls = turn(client, h, question)
+    assert done["order"]["status"] == "DELIVERED" and "has been delivered" in done["reply"]
+    assert "Simulated delivery" not in done["reply"]
+
+
 def test_lifecycle(client):
     h = token(client, registered=True)
     client.post("/api/add_to_cart", headers=h, json={"dish_id": "D0001"}).raise_for_status()
